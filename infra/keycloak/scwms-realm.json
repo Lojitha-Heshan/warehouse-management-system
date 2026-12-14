@@ -1,0 +1,158 @@
+{
+  "realm": "scwms",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      { "name": "ADMIN", "description": "System Administrator - full access and audit logs" },
+      { "name": "WAREHOUSE_MANAGER", "description": "Approve stock adjustments, manage warehouses and bins" },
+      { "name": "PROCUREMENT_OFFICER", "description": "Manage suppliers, products and purchase orders" },
+      { "name": "WAREHOUSE_OPERATOR", "description": "Receive goods (GRN), put-away, transfers and scans" },
+      { "name": "FULFILMENT_OPERATOR", "description": "Pick, pack and dispatch fulfilment orders" },
+      { "name": "ANALYST", "description": "Read-only access to dashboards and inventory reports" },
+      { "name": "INTERNAL_SERVICE", "description": "Service-to-service internal API communication" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "scwms-web",
+      "name": "SCWMS Staff Web Portal",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:3000/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "scwms-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "scwms-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "scwms-internal",
+      "name": "SCWMS Internal Microservices Client",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "scwms-internal-secret",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "scwms-internal-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "scwms-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "email": "admin@scwms.local",
+      "firstName": "System",
+      "lastName": "Admin",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        { "type": "password", "value": "admin123", "temporary": false }
+      ],
+      "realmRoles": ["ADMIN"]
+    },
+    {
+      "username": "manager",
+      "email": "manager@scwms.local",
+      "firstName": "Warehouse",
+      "lastName": "Manager",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        { "type": "password", "value": "manager123", "temporary": false }
+      ],
+      "realmRoles": ["WAREHOUSE_MANAGER"]
+    },
+    {
+      "username": "procurement",
+      "email": "procurement@scwms.local",
+      "firstName": "Procurement",
+      "lastName": "Officer",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        { "type": "password", "value": "proc123", "temporary": false }
+      ],
+      "realmRoles": ["PROCUREMENT_OFFICER"]
+    },
+    {
+      "username": "warehouse",
+      "email": "warehouse@scwms.local",
+      "firstName": "Warehouse",
+      "lastName": "Operator",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        { "type": "password", "value": "wh123", "temporary": false }
+      ],
+      "realmRoles": ["WAREHOUSE_OPERATOR"]
+    },
+    {
+      "username": "fulfilment",
+      "email": "fulfilment@scwms.local",
+      "firstName": "Fulfilment",
+      "lastName": "Operator",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        { "type": "password", "value": "ful123", "temporary": false }
+      ],
+      "realmRoles": ["FULFILMENT_OPERATOR"]
+    },
+    {
+      "username": "analyst",
+      "email": "analyst@scwms.local",
+      "firstName": "ReadOnly",
+      "lastName": "Analyst",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        { "type": "password", "value": "analyst123", "temporary": false }
+      ],
+      "realmRoles": ["ANALYST"]
+    },
+    {
+      "username": "service-account-scwms-internal",
+      "enabled": true,
+      "serviceAccountClientId": "scwms-internal",
+      "realmRoles": ["INTERNAL_SERVICE"]
+    }
+  ]
+}
