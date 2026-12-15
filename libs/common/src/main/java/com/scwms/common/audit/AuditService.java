@@ -4,11 +4,10 @@ import com.scwms.common.CurrentUser;
 import com.scwms.common.web.CorrelationIdFilter;
 import com.scwms.common.web.PageResponse;
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.TypedQuery;
 import org.slf4j.MDC;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -20,7 +19,7 @@ import java.util.List;
  * Persists and queries audit entries using the owning microservice's EntityManager.
  */
 @Service
-@ConditionalOnBean(EntityManagerFactory.class)
+@ConditionalOnProperty(prefix = "spring.datasource", name = "url")
 public class AuditService {
 
     @PersistenceContext

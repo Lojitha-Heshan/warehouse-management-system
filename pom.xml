@@ -29,6 +29,7 @@
 
             <module>libs/common</module>
         <module>services/api-gateway</module>
+        <module>services/procurement-service</module>
 
     </modules>
 
