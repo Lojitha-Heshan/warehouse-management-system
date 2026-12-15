@@ -1,0 +1,48 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/scwms}
+
+  cloud:
+    gateway:
+      routes:
+        - id: procurement-service
+          uri: ${PROCUREMENT_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/suppliers/**,/api/purchase-orders/**,/api/procurement/**
+
+        - id: warehouse-inventory-service
+          uri: ${INVENTORY_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/warehouses/**,/api/items/**,/api/inventory/**,/api/stock-movements/**
+
+        - id: fulfilment-service
+          uri: ${FULFILMENT_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/orders/**,/api/shipments/**,/api/fulfilment/**
+
+        - id: notification-service
+          uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8084}
+          predicates:
+            - Path=/api/notifications/**
+
+scwms:
+  security:
+    expected-audience: scwms-api
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when-authorized
