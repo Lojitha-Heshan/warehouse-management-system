@@ -4,8 +4,8 @@ services:
     container_name: scwms-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-scwms}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-scwms_dev_pass}
+      POSTGRES_USER: ${POSTGRES_USER:-scwmsU1}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-scwms_pass2050}
       POSTGRES_DB: postgres
     ports:
       - "5432:5432"
