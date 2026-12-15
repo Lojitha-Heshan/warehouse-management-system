@@ -32,7 +32,7 @@ services:
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
       KC_HEALTH_ENABLED: "true"
     ports:
-      - "8080:8080"
+      - "8180:8080"
     volumes:
       - ./keycloak/scwms-realm.json:/opt/keycloak/data/import/scwms-realm.json:ro
     depends_on:

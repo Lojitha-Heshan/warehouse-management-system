@@ -28,6 +28,7 @@
     <modules>
 
             <module>libs/common</module>
+        <module>services/api-gateway</module>
 
     </modules>
 
