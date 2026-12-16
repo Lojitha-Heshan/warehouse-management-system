@@ -1,0 +1,37 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: warehouse-inventory-service
+
+  datasource:
+    url: ${INVENTORY_DB_URL:jdbc:postgresql://localhost:5432/scwms_inventory}
+    username: ${POSTGRES_USER:scwmsU1}
+    password: ${POSTGRES_PASSWORD:scwms_pass2050}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/scwms}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
