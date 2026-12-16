@@ -30,6 +30,7 @@
             <module>libs/common</module>
         <module>services/api-gateway</module>
         <module>services/procurement-service</module>
+        <module>services/warehouse-inventory-service</module>
 
     </modules>
 
