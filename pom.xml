@@ -31,6 +31,7 @@
         <module>services/api-gateway</module>
         <module>services/procurement-service</module>
         <module>services/warehouse-inventory-service</module>
+        <module>services/fulfilment-service</module>
 
     </modules>
 
