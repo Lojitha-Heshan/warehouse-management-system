@@ -32,6 +32,7 @@
         <module>services/procurement-service</module>
         <module>services/warehouse-inventory-service</module>
         <module>services/fulfilment-service</module>
+        <module>services/analytics-service</module>
 
     </modules>
 
