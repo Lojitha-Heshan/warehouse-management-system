@@ -35,6 +35,7 @@ scwms:
     procurement-url: ${PROCUREMENT_SERVICE_URL:http://localhost:8081}
     inventory-url: ${INVENTORY_SERVICE_URL:http://localhost:8082}
     fulfilment-url: ${FULFILMENT_SERVICE_URL:http://localhost:8083}
+    notification-url: ${NOTIFICATION_SERVICE_URL:http://localhost:8085}
 
 management:
   endpoints:
