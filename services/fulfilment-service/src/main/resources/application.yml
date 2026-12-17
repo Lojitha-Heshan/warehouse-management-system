@@ -33,6 +33,7 @@ spring:
 scwms:
   services:
     inventory-url: ${INVENTORY_SERVICE_URL:http://localhost:8082}
+    notification-url: ${NOTIFICATION_SERVICE_URL:http://localhost:8085}
 
 management:
   endpoints:

@@ -3,6 +3,7 @@ package com.scwms.procurement.controller;
 import com.scwms.procurement.domain.PurchaseOrderStatus;
 import com.scwms.procurement.dto.CreatePurchaseOrderRequest;
 import com.scwms.procurement.dto.PurchaseOrderResponse;
+import com.scwms.procurement.dto.ReceivePurchaseOrderRequest;
 import com.scwms.procurement.dto.UpdatePurchaseOrderRequest;
 import com.scwms.procurement.service.PurchaseOrderService;
 import jakarta.validation.Valid;
@@ -70,6 +71,15 @@ public class PurchaseOrderController {
     @PreAuthorize("hasAnyRole('ADMIN', 'PROCUREMENT_MANAGER')")
     public ResponseEntity<PurchaseOrderResponse> approvePurchaseOrder(@PathVariable UUID id) {
         return ResponseEntity.ok(purchaseOrderService.approvePurchaseOrder(id));
+    }
+
+    @PostMapping("/{id}/receive")
+    @PreAuthorize("hasAnyRole('ADMIN', 'WAREHOUSE_MANAGER', 'WAREHOUSE_OPERATOR')")
+    public ResponseEntity<PurchaseOrderResponse> receivePurchaseOrder(
+            @PathVariable UUID id,
+            @Valid @RequestBody ReceivePurchaseOrderRequest request
+    ) {
+        return ResponseEntity.ok(purchaseOrderService.receivePurchaseOrder(id, request));
     }
 
     @PostMapping("/{id}/cancel")

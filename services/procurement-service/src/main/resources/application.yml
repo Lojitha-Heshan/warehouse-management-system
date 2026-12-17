@@ -33,7 +33,8 @@ scwms:
     client-id: ${INTERNAL_CLIENT_ID:scwms-internal}
     client-secret: ${INTERNAL_CLIENT_SECRET:scwms-internal-secret}
   services:
-    notification-url: ${NOTIFICATION_SERVICE_URL:http://localhost:8084}
+    inventory-url: ${INVENTORY_SERVICE_URL:http://localhost:8082}
+    notification-url: ${NOTIFICATION_SERVICE_URL:http://localhost:8085}
 
 management:
   endpoints:
