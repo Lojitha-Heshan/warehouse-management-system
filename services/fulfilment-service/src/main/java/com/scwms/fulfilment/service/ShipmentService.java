@@ -5,6 +5,7 @@ import com.scwms.common.audit.AuditService;
 import com.scwms.common.error.ApiException;
 import com.scwms.common.web.PageResponse;
 import com.scwms.fulfilment.client.InventoryClient;
+import com.scwms.fulfilment.client.NotificationServiceClient;
 import com.scwms.fulfilment.domain.OrderStatus;
 import com.scwms.fulfilment.domain.ShipmentStatus;
 import com.scwms.fulfilment.dto.DispatchOrderRequest;
@@ -29,17 +30,20 @@ public class ShipmentService {
     private final ShipmentRepository shipmentRepository;
     private final CustomerOrderRepository orderRepository;
     private final InventoryClient inventoryClient;
+    private final NotificationServiceClient notificationClient;
     private final AuditService auditService;
 
     public ShipmentService(
             ShipmentRepository shipmentRepository,
             CustomerOrderRepository orderRepository,
             InventoryClient inventoryClient,
+            NotificationServiceClient notificationClient,
             AuditService auditService
     ) {
         this.shipmentRepository = shipmentRepository;
         this.orderRepository = orderRepository;
         this.inventoryClient = inventoryClient;
+        this.notificationClient = notificationClient;
         this.auditService = auditService;
     }
 
@@ -94,6 +98,8 @@ public class ShipmentService {
         );
         Shipment savedShipment = shipmentRepository.save(shipment);
 
+        boolean notificationSent = notificationClient.sendOrderDispatchedNotification(savedShipment);
+
         auditService.log(
                 "DISPATCH_SHIPMENT",
                 "SHIPMENT",
@@ -103,6 +109,7 @@ public class ShipmentService {
                         + " for order " + order.getOrderNumber()
                         + " carrier=" + savedShipment.getCarrier()
                         + " tracking=" + savedShipment.getTrackingNumber()
+                        + " notificationSent=" + notificationSent
         );
         return ShipmentResponse.from(savedShipment);
     }
