@@ -1,5 +1,6 @@
 package com.scwms.analytics.service;
 
+import com.scwms.analytics.client.NotificationServiceClient;
 import com.scwms.analytics.client.SupplyChainAggregatorClient;
 import com.scwms.analytics.client.SupplyChainAggregatorClient.AggregatedMetrics;
 import com.scwms.analytics.domain.AlertSeverity;
@@ -28,17 +29,20 @@ import java.util.UUID;
 public class AnalyticsService {
 
     private final SupplyChainAggregatorClient aggregatorClient;
+    private final NotificationServiceClient notificationClient;
     private final KpiSnapshotRepository snapshotRepository;
     private final OperationalAlertRepository alertRepository;
     private final AuditService auditService;
 
     public AnalyticsService(
             SupplyChainAggregatorClient aggregatorClient,
+            NotificationServiceClient notificationClient,
             KpiSnapshotRepository snapshotRepository,
             OperationalAlertRepository alertRepository,
             AuditService auditService
     ) {
         this.aggregatorClient = aggregatorClient;
+        this.notificationClient = notificationClient;
         this.snapshotRepository = snapshotRepository;
         this.alertRepository = alertRepository;
         this.auditService = auditService;
@@ -103,6 +107,7 @@ public class AnalyticsService {
     public List<OperationalAlertResponse> syncLowStockAlerts() {
         AggregatedMetrics metrics = aggregatorClient.collectLiveMetrics();
         List<OperationalAlert> created = new ArrayList<>();
+        int notificationsSent = 0;
 
         for (LowStockItemAlertDto item : metrics.lowStockItems()) {
             String refKey = "LOW_STOCK:" + item.warehouseCode() + ":" + item.sku();
@@ -122,7 +127,12 @@ public class AnalyticsService {
                                 item.itemName(), item.sku(), item.warehouseCode(),
                                 item.availableQty(), item.reorderLevel())
                 );
-                created.add(alertRepository.save(alert));
+                OperationalAlert savedAlert = alertRepository.save(alert);
+                created.add(savedAlert);
+
+                if (notificationClient.sendLowStockAlertNotification(savedAlert)) {
+                    notificationsSent++;
+                }
             }
         }
 
@@ -131,7 +141,9 @@ public class AnalyticsService {
                 "OPERATIONAL_ALERT",
                 "BATCH",
                 "SUCCESS",
-                "Scanned low-stock items=" + metrics.lowStockItems().size() + ", newlyCreatedAlerts=" + created.size()
+                "Scanned low-stock items=" + metrics.lowStockItems().size()
+                        + ", newlyCreatedAlerts=" + created.size()
+                        + ", notificationsSent=" + notificationsSent
         );
         return created.stream().map(OperationalAlertResponse::from).toList();
     }

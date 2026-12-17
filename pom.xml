@@ -33,6 +33,7 @@
         <module>services/warehouse-inventory-service</module>
         <module>services/fulfilment-service</module>
         <module>services/analytics-service</module>
+        <module>services/notification-service</module>
 
     </modules>
 
