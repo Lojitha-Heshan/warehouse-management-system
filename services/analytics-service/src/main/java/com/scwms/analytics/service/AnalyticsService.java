@@ -19,6 +19,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.scwms.analytics.config.AnalyticsCacheConfig;
+import org.springframework.cache.annotation.CacheEvict;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -50,8 +52,7 @@ public class AnalyticsService {
 
     @Transactional(readOnly = true)
     public SupplyChainOverviewResponse getLiveOverview() {
-        AggregatedMetrics metrics = aggregatorClient.collectLiveMetrics();
-        long openAlerts = alertRepository.findByStatusOrderByCreatedAtDesc(AlertStatus.OPEN, Pageable.unpaged())
+        AggregatedMetrics metrics = aggregatorClient.collectCachedMetrics();        long openAlerts = alertRepository.findByStatusOrderByCreatedAtDesc(AlertStatus.OPEN, Pageable.unpaged())
                 .getTotalElements();
 
         return new SupplyChainOverviewResponse(
@@ -104,6 +105,7 @@ public class AnalyticsService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = AnalyticsCacheConfig.METRICS_CACHE, allEntries = true)
     public List<OperationalAlertResponse> syncLowStockAlerts() {
         AggregatedMetrics metrics = aggregatorClient.collectLiveMetrics();
         List<OperationalAlert> created = new ArrayList<>();
