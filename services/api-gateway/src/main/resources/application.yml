@@ -39,6 +39,59 @@ spring:
           predicates:
             - Path=/api/analytics/**
 
+        # OpenAPI docs proxy routes for centralized Swagger UI
+        - id: procurement-api-docs
+          uri: ${PROCUREMENT_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/v3/api-docs/procurement
+          filters:
+            - SetPath=/v3/api-docs
+
+        - id: inventory-api-docs
+          uri: ${INVENTORY_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/v3/api-docs/inventory
+          filters:
+            - SetPath=/v3/api-docs
+
+        - id: fulfilment-api-docs
+          uri: ${FULFILMENT_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/v3/api-docs/fulfilment
+          filters:
+            - SetPath=/v3/api-docs
+
+        - id: notification-api-docs
+          uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8085}
+          predicates:
+            - Path=/v3/api-docs/notification
+          filters:
+            - SetPath=/v3/api-docs
+
+        - id: analytics-api-docs
+          uri: ${ANALYTICS_SERVICE_URL:http://localhost:8084}
+          predicates:
+            - Path=/v3/api-docs/analytics
+          filters:
+            - SetPath=/v3/api-docs
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    disable-swagger-default-url: true
+    urls-primary-name: Procurement Service
+    urls:
+      - name: Procurement Service
+        url: /v3/api-docs/procurement
+      - name: Warehouse Inventory Service
+        url: /v3/api-docs/inventory
+      - name: Fulfilment Service
+        url: /v3/api-docs/fulfilment
+      - name: Notification Service
+        url: /v3/api-docs/notification
+      - name: Analytics Service
+        url: /v3/api-docs/analytics
+
 scwms:
   security:
     expected-audience: scwms-api
@@ -48,3 +101,8 @@ management:
     web:
       exposure:
         include: health,info
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
