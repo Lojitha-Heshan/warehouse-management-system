@@ -14,6 +14,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import com.scwms.analytics.config.AnalyticsCacheConfig;
+import org.springframework.cache.annotation.Cacheable;
+
 import java.math.BigDecimal;
 import java.util.*;
 
@@ -38,6 +41,15 @@ public class SupplyChainAggregatorClient {
         this.inventoryClient = builder.baseUrl(inventoryUrl).build();
         this.fulfilmentClient = builder.baseUrl(fulfilmentUrl).build();
         this.objectMapper = objectMapper;
+    }
+
+    @Cacheable(
+            cacheNames = AnalyticsCacheConfig.METRICS_CACHE,
+            key = "'live'",
+            unless = "#result == null || !#result.degradedServices().isEmpty()"
+    )
+    public AggregatedMetrics collectCachedMetrics() {
+        return collectLiveMetrics();
     }
 
     public AggregatedMetrics collectLiveMetrics() {
