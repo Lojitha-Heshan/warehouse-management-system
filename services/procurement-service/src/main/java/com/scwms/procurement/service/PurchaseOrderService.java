@@ -14,20 +14,28 @@ import com.scwms.procurement.dto.PurchaseOrderResponse;
 import com.scwms.procurement.dto.ReceivePurchaseOrderRequest;
 import com.scwms.procurement.dto.UpdatePurchaseOrderRequest;
 import com.scwms.procurement.repository.PurchaseOrderRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 @Service
 @Transactional(readOnly = true)
 public class PurchaseOrderService {
+
+    private static final Logger log = LoggerFactory.getLogger(PurchaseOrderService.class);
+    private static final int MAX_REF_LENGTH = 64;
+    private static final int MAX_REASON_LENGTH = 500;
 
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final SupplierService supplierService;
@@ -251,23 +259,29 @@ public class PurchaseOrderService {
         if (request.notes() != null && !request.notes().isBlank()) {
             reason = reason + " - " + request.notes().trim();
         }
-        if (reason.length() > 500) {
-            reason = reason.substring(0, 500);
-        }
+        reason = truncate(reason, MAX_REASON_LENGTH);
 
+        List<PostedReceipt> posted = new ArrayList<>();
         for (Map.Entry<String, Integer> entry : qtyBySku.entrySet()) {
             String sku = entry.getKey();
             int qty = entry.getValue();
-            inventoryClient.recordInboundReceipt(
-                    grnRef,
-                    po.getWarehouseId(),
-                    itemIdsBySku.get(sku),
-                    qty,
-                    reason
-            );
-            linesBySku.get(sku).recordReceipt(qty);
+            UUID itemId = itemIdsBySku.get(sku);
+
+            try {
+                inventoryClient.recordInboundReceipt(grnRef, po.getWarehouseId(), itemId, qty, reason);
+                posted.add(new PostedReceipt(sku, itemId, qty));
+            } catch (RuntimeException ex) {
+                if (!posted.isEmpty()) {
+                    compensatePostedReceipts(po, grnRef, sku, posted, ex);
+                }
+                throw ex;
+            }
         }
 
+        // Apply PO line receipt updates only after all inventory movements succeed
+        for (PostedReceipt receipt : posted) {
+            linesBySku.get(receipt.sku()).recordReceipt(receipt.qty());
+        }
         po.refreshReceiptStatus();
 
         auditService.log(
@@ -303,6 +317,71 @@ public class PurchaseOrderService {
         return PurchaseOrderResponse.from(po);
     }
 
+    private void compensatePostedReceipts(
+            PurchaseOrder po,
+            String grnRef,
+            String failedSku,
+            List<PostedReceipt> posted,
+            RuntimeException originalEx
+    ) {
+        String revRef = buildReversalRef(grnRef);
+        String revReason = truncate(
+                "Auto-reversal of GRN " + grnRef + " for PO " + po.getPoNumber()
+                        + " after failure on SKU " + failedSku,
+                MAX_REASON_LENGTH
+        );
+
+        List<String> reversedSkus = new ArrayList<>();
+        List<String> failedReversalSkus = new ArrayList<>();
+
+        // Reverse in LIFO order so partial inventory commits are undone safely
+        for (int i = posted.size() - 1; i >= 0; i--) {
+            PostedReceipt prev = posted.get(i);
+            try {
+                inventoryClient.recordInboundReversal(
+                        revRef,
+                        po.getWarehouseId(),
+                        prev.itemId(),
+                        prev.qty(),
+                        revReason
+                );
+                reversedSkus.add(prev.sku() + "x" + prev.qty());
+                log.info("Compensated INBOUND_RECEIPT via ADJUSTMENT_OUT: grn={}, revRef={}, po={}, sku={}, qty={}",
+                        grnRef, revRef, po.getPoNumber(), prev.sku(), prev.qty());
+            } catch (RuntimeException revEx) {
+                failedReversalSkus.add(prev.sku() + "x" + prev.qty());
+                log.error("Failed to compensate INBOUND_RECEIPT: grn={}, revRef={}, po={}, sku={}, qty={}, error={}",
+                        grnRef, revRef, po.getPoNumber(), prev.sku(), prev.qty(), revEx.getMessage(), revEx);
+            }
+        }
+
+        String action = failedReversalSkus.isEmpty() ? "PO_RECEIVE_ROLLED_BACK" : "PO_RECEIVE_COMP_FAILED";
+        String outcome = failedReversalSkus.isEmpty() ? "COMPENSATED" : "FAILED";
+        String details = truncate(
+                "GRN " + grnRef + " failed on SKU " + failedSku
+                        + "; reversed=" + reversedSkus
+                        + "; failedReversals=" + failedReversalSkus
+                        + "; cause=" + originalEx.getMessage(),
+                MAX_REASON_LENGTH
+        );
+
+        try {
+            auditService.logInNewTransaction(action, "PurchaseOrder", po.getId().toString(), outcome, details);
+        } catch (Exception auditEx) {
+            log.error("Failed to persist compensation audit entry for PO {}: {}", po.getPoNumber(), auditEx.getMessage());
+        }
+
+        if (!failedReversalSkus.isEmpty()) {
+            throw new ApiException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "PO_RECEIVE_COMPENSATION_FAILED",
+                    "PO receive failed on SKU '" + failedSku + "' and auto-reversal failed for "
+                            + failedReversalSkus + ". Manual inventory reconciliation required for GRN "
+                            + grnRef + ". Cause: " + originalEx.getMessage()
+            );
+        }
+    }
+
     private PurchaseOrder findDetailedOrThrow(UUID id) {
         return purchaseOrderRepository.findDetailedById(id)
                 .orElseThrow(() -> new ApiException(
@@ -314,5 +393,23 @@ public class PurchaseOrderService {
 
     private String currentActor() {
         return CurrentUser.get().map(CurrentUser::username).orElse("system");
+    }
+
+    private static String buildReversalRef(String grnRef) {
+        String suffix = "-REV";
+        String base = grnRef.length() + suffix.length() > MAX_REF_LENGTH
+                ? grnRef.substring(0, MAX_REF_LENGTH - suffix.length())
+                : grnRef;
+        return base + suffix;
+    }
+
+    private static String truncate(String value, int maxLen) {
+        if (value == null) {
+            return null;
+        }
+        return value.length() > maxLen ? value.substring(0, maxLen) : value;
+    }
+
+    private record PostedReceipt(String sku, UUID itemId, int qty) {
     }
 }

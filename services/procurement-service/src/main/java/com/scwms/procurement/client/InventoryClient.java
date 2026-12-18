@@ -96,11 +96,32 @@ public class InventoryClient {
             int quantity,
             String reason
     ) {
+        postStockMovement(referenceNumber, warehouseId, itemId, "INBOUND_RECEIPT", quantity, reason);
+    }
+
+    public void recordInboundReversal(
+            String referenceNumber,
+            UUID warehouseId,
+            UUID itemId,
+            int quantity,
+            String reason
+    ) {
+        postStockMovement(referenceNumber, warehouseId, itemId, "ADJUSTMENT_OUT", quantity, reason);
+    }
+
+    private void postStockMovement(
+            String referenceNumber,
+            UUID warehouseId,
+            UUID itemId,
+            String movementType,
+            int quantity,
+            String reason
+    ) {
         StockMovementCommand command = new StockMovementCommand(
                 referenceNumber,
                 warehouseId,
                 itemId,
-                "INBOUND_RECEIPT",
+                movementType,
                 quantity,
                 null,
                 reason
@@ -115,7 +136,7 @@ public class InventoryClient {
             applyContextHeaders(requestSpec);
             requestSpec.retrieve().toBodilessEntity();
         } catch (RestClientResponseException ex) {
-            throw mapRemoteException(ex, "INBOUND_RECEIPT for item " + itemId);
+            throw mapRemoteException(ex, movementType + " for item " + itemId);
         } catch (RestClientException ex) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "INVENTORY_SERVICE_UNAVAILABLE",
                     "Unable to reach warehouse-inventory-service: " + ex.getMessage());
