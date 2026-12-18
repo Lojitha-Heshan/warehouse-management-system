@@ -15,9 +15,12 @@ public class SecurityProperties {
 
     private List<String> publicPaths = new ArrayList<>(List.of(
             "/actuator/health",
+            "/actuator/health/**",
             "/actuator/info",
             "/v3/api-docs/**",
-            "/swagger-ui/**"
+            "/swagger-ui/**",
+            "/swagger-ui.html",
+            "/webjars/**"
     ));
 
     public String getExpectedAudience() {
