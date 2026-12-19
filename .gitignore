@@ -18,6 +18,7 @@ Thumbs.db
 node_modules/
 .next/
 out/
+*.tsbuildinfo
 
 # Runtime service logs & PID file
 logs/
