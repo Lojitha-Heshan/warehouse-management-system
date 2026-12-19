@@ -24,15 +24,23 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
-    data:
-      redis:
-        host: ${VALKEY_HOST:localhost}
-        port: ${VALKEY_PORT:6379}
-        timeout: 2s
-        connect-timeout: 2s
+  data:
+    redis:
+      host: ${VALKEY_HOST:localhost}
+      port: ${VALKEY_PORT:6379}
+      timeout: 2s
+      connect-timeout: 2s
 
-      cache:
-        type: redis
+  cache:
+    type: redis
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: false
 
   security:
     oauth2:
@@ -47,9 +55,9 @@ scwms:
     fulfilment-url: ${FULFILMENT_SERVICE_URL:http://localhost:8083}
     notification-url: ${NOTIFICATION_SERVICE_URL:http://localhost:8085}
 
-    cache:
-      metrics-ttl: ${ANALYTICS_CACHE_TTL:30s}
-      key-prefix: ${ANALYTICS_CACHE_PREFIX:scwms:analytics:}
+  cache:
+    metrics-ttl: ${ANALYTICS_CACHE_TTL:30s}
+    key-prefix: ${ANALYTICS_CACHE_PREFIX:scwms:analytics:}
 
 management:
   endpoints:
@@ -61,6 +69,6 @@ management:
       show-details: when-authorized
       probes:
         enabled: true
-        health:
-          redis:
-            enabled: ${VALKEY_HEALTH_ENABLED:true}
+  health:
+    redis:
+      enabled: ${VALKEY_HEALTH_ENABLED:true}
