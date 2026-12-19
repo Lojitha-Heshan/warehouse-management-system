@@ -1,3 +1,4 @@
+import { AuthStatusCard } from "@/components/AuthStatusCard";
 import { env, keycloakIssuerUri } from "@/lib/env";
 
 const MODULES = [
@@ -38,8 +39,10 @@ export default function HomePage() {
             Next.js frontend workspace routed through API Gateway and Keycloak.
           </p>
         </div>
-        <span className="badge">Initial Setup</span>
+        <span className="badge">Auth Ready</span>
       </header>
+
+      <AuthStatusCard />
 
       <section className="meta-grid" aria-label="Environment configuration">
         <article className="card">

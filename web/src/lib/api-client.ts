@@ -5,6 +5,16 @@ export type QueryParams = Record<
   string | number | boolean | null | undefined
 >;
 
+export type AccessTokenProvider = () => Promise<string | undefined>;
+
+let accessTokenProvider: AccessTokenProvider | null = null;
+
+export function setAccessTokenProvider(
+  provider: AccessTokenProvider | null
+): void {
+  accessTokenProvider = provider;
+}
+
 export interface ApiRequestOptions extends Omit<RequestInit, "headers" | "body"> {
   token?: string;
   params?: QueryParams;
@@ -53,8 +63,11 @@ export async function apiFetch<T>(
     requestHeaders["Content-Type"] = "application/json";
   }
 
-  if (token) {
-    requestHeaders.Authorization = `Bearer ${token}`;
+  const resolvedToken =
+    token ?? (accessTokenProvider ? await accessTokenProvider() : undefined);
+
+  if (resolvedToken) {
+    requestHeaders.Authorization = `Bearer ${resolvedToken}`;
   }
 
   const response = await fetch(buildUrl(path, params), {
