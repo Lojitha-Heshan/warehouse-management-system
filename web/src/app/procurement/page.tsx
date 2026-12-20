@@ -1,4 +1,4 @@
-import { ModulePlaceholder } from "@/components/ModulePlaceholder";
+import { ProcurementConsole } from "@/components/ProcurementConsole";
 export default function ProcurementPage() {
-  return <ModulePlaceholder title="Procurement" description="Suppliers, purchase order lifecycle, approvals, and receiving." endpoints={["/api/suppliers", "/api/purchase-orders"]} stepNote="Planned Module" />;
+  return <ProcurementConsole />;
 }

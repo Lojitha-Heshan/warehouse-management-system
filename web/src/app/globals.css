@@ -959,3 +959,62 @@ a {
     grid-column: span 1;
   }
 }
+
+/* Step 4 Procurement */
+.btn-danger {
+  background: #b91c1c;
+  color: #ffffff;
+  border: 1px solid #991b1b;
+}
+.btn-danger:hover:not(:disabled) {
+  background: #991b1b;
+}
+.kv-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.kv-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.kv-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.kv-value {
+  font-size: 0.9rem;
+  font-weight: 600;
+  word-break: break-word;
+}
+.line-editor-wrap {
+  margin-top: 1rem;
+  border-top: 1px solid var(--surface-subtle);
+  padding-top: 0.85rem;
+}
+.line-editor-row {
+  display: grid;
+  grid-template-columns: 1.2fr 1.6fr 0.75fr 0.9fr auto;
+  gap: 0.5rem;
+  align-items: end;
+  margin-bottom: 0.55rem;
+}
+.inline-actions {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+@media (max-width: 900px) {
+  .kv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .line-editor-row { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 600px) {
+  .kv-grid { grid-template-columns: 1fr; }
+  .line-editor-row { grid-template-columns: 1fr; }
+}
