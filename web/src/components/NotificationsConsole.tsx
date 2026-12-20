@@ -52,7 +52,10 @@ export function NotificationsConsole() {
   const [appliedRecipient, setAppliedRecipient] = useState("");
   const [page, setPage] = useState(0);
   const [data, setData] = useState<PageResponse<NotificationResponse> | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [manualLoading, setLoading] = useState(false);
+  const [loadedKey, setLoadedKey] = useState("");
+  const listKey = `${page}|${statusFilter}|${appliedRecipient}`;
+  const loading = manualLoading || loadedKey !== listKey;
 
   const [formOpen, setFormOpen] = useState(false);
   const [selected, setSelected] = useState<NotificationResponse | null>(null);
@@ -106,15 +109,43 @@ export function NotificationsConsole() {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    void loadSummary(ctrl.signal);
+    void (async () => {
+      try {
+        const res = await apiFetch<NotificationSummaryResponse>("/api/notifications/summary", { signal: ctrl.signal });
+        if (!ctrl.signal.aborted) setSummary(res);
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        pushFeedback("danger", extractError(err, "Failed to load notification summary."));
+      }
+    })();
     return () => ctrl.abort();
-  }, [loadSummary]);
+  }, [pushFeedback]);
 
   useEffect(() => {
     const ctrl = new AbortController();
-    void loadNotifications(page, statusFilter, appliedRecipient, ctrl.signal);
+    void (async () => {
+      const correlationId = crypto.randomUUID();
+      try {
+        const res = await apiFetch<PageResponse<NotificationResponse>>("/api/notifications", {
+          params: {
+            page,
+            size: PAGE_SIZE,
+            status: statusFilter || undefined,
+            recipient: appliedRecipient || undefined,
+          },
+          correlationId,
+          signal: ctrl.signal,
+        });
+        if (!ctrl.signal.aborted) setData(res);
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        pushFeedback("danger", extractError(err, "Failed to load notifications."), correlationId);
+      } finally {
+        if (!ctrl.signal.aborted) setLoadedKey(listKey);
+      }
+    })();
     return () => ctrl.abort();
-  }, [page, statusFilter, appliedRecipient, loadNotifications]);
+  }, [page, statusFilter, appliedRecipient, listKey, pushFeedback]);
 
   function refreshAll() {
     void loadSummary();

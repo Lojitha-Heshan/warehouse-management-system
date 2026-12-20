@@ -75,12 +75,7 @@ export function OrderDetailCard({
   const [linkedShipment, setLinkedShipment] = useState<ShipmentResponse | null>(null);
 
   useEffect(() => {
-    setShowDispatch(false);
-    setShipmentNumber("");
-    setCarrier("");
-    setTrackingNumber("");
     if (order.status !== "DISPATCHED" && order.status !== "DELIVERED") {
-      setLinkedShipment(null);
       return;
     }
     const ctrl = new AbortController();

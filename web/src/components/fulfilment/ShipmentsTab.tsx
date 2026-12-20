@@ -35,7 +35,10 @@ export function ShipmentsTab({ canOperate, refreshToken, onFeedback, onChanged }
   const [statusFilter, setStatusFilter] = useState<"" | ShipmentStatus>("");
   const [page, setPage] = useState(0);
   const [data, setData] = useState<PageResponse<ShipmentResponse> | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [manualLoading, setLoading] = useState(false);
+  const [loadedKey, setLoadedKey] = useState("");
+  const shipmentsKey = `${page}|${statusFilter}|${refreshToken}`;
+  const loading = manualLoading || loadedKey !== shipmentsKey;
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const loadShipments = useCallback(
@@ -61,9 +64,24 @@ export function ShipmentsTab({ canOperate, refreshToken, onFeedback, onChanged }
 
   useEffect(() => {
     const ctrl = new AbortController();
-    void loadShipments(page, statusFilter, ctrl.signal);
+    void (async () => {
+      const correlationId = crypto.randomUUID();
+      try {
+        const res = await apiFetch<PageResponse<ShipmentResponse>>("/api/shipments", {
+          params: { page, size: PAGE_SIZE, status: statusFilter || undefined },
+          correlationId,
+          signal: ctrl.signal,
+        });
+        if (!ctrl.signal.aborted) setData(res);
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        onFeedback("danger", extractError(err, "Failed to load shipments."), correlationId);
+      } finally {
+        if (!ctrl.signal.aborted) setLoadedKey(shipmentsKey);
+      }
+    })();
     return () => ctrl.abort();
-  }, [page, statusFilter, refreshToken, loadShipments]);
+  }, [page, statusFilter, shipmentsKey, onFeedback]);
 
   async function updateStatus(shipment: ShipmentResponse, nextStatus: ShipmentStatus) {
     const correlationId = crypto.randomUUID();

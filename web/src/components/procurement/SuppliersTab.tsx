@@ -37,7 +37,10 @@ export function SuppliersTab({ canWrite, canChangeStatus, onFeedback, onChanged 
   const [statusFilter, setStatusFilter] = useState<"" | SupplierStatus>("");
   const [page, setPage] = useState(0);
   const [data, setData] = useState<NormalizedPage<SupplierResponse> | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [manualLoading, setLoading] = useState(false);
+  const [loadedKey, setLoadedKey] = useState("");
+  const suppliersKey = `${page}|${statusFilter}`;
+  const loading = manualLoading || loadedKey !== suppliersKey;
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -71,9 +74,24 @@ export function SuppliersTab({ canWrite, canChangeStatus, onFeedback, onChanged 
 
   useEffect(() => {
     const ctrl = new AbortController();
-    void loadSuppliers(page, statusFilter, ctrl.signal);
+    void (async () => {
+      const correlationId = crypto.randomUUID();
+      try {
+        const raw = await apiFetch<unknown>("/api/suppliers", {
+          params: { page, size: PAGE_SIZE, status: statusFilter || undefined },
+          correlationId,
+          signal: ctrl.signal,
+        });
+        if (!ctrl.signal.aborted) setData(normalizeSpringPage<SupplierResponse>(raw));
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        onFeedback("danger", extractError(err, "Failed to load suppliers."), correlationId);
+      } finally {
+        if (!ctrl.signal.aborted) setLoadedKey(suppliersKey);
+      }
+    })();
     return () => ctrl.abort();
-  }, [page, statusFilter, loadSuppliers]);
+  }, [page, statusFilter, suppliersKey, onFeedback]);
 
   function resetForm() {
     setEditing(null);

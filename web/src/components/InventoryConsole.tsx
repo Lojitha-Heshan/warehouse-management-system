@@ -84,13 +84,19 @@ export function InventoryConsole() {
   const [balancesPage, setBalancesPage] = useState(0);
   const [balancesData, setBalancesData] = useState<PageResponse<StockBalanceResponse> | null>(null);
   const [lowStockItems, setLowStockItems] = useState<StockBalanceResponse[]>([]);
-  const [balancesLoading, setBalancesLoading] = useState(true);
+  const [balancesManualLoading, setBalancesLoading] = useState(false);
+  const [balancesLoadedKey, setBalancesLoadedKey] = useState("");
+  const balancesKey = `${balancesPage}|${balanceWhFilter}|${lowStockOnly}|${dataVersion}`;
+  const balancesLoading = balancesManualLoading || balancesLoadedKey !== balancesKey;
 
   // Stock Movements state
   const [movementWhFilter, setMovementWhFilter] = useState("");
   const [movementsPage, setMovementsPage] = useState(0);
   const [movementsData, setMovementsData] = useState<PageResponse<StockMovementResponse> | null>(null);
-  const [movementsLoading, setMovementsLoading] = useState(true);
+  const [movementsManualLoading, setMovementsLoading] = useState(false);
+  const [movementsLoadedKey, setMovementsLoadedKey] = useState("");
+  const movementsKey = `${movementsPage}|${movementWhFilter}|${dataVersion}`;
+  const movementsLoading = movementsManualLoading || movementsLoadedKey !== movementsKey;
 
   // Record Movement form state
   const [refNumber, setRefNumber] = useState("");
@@ -188,15 +194,53 @@ export function InventoryConsole() {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    void loadBalances(balancesPage, balanceWhFilter, lowStockOnly, ctrl.signal);
+    void (async () => {
+      const correlationId = crypto.randomUUID();
+      try {
+        if (lowStockOnly) {
+          const list = await apiFetch<StockBalanceResponse[]>("/api/inventory/low-stock", {
+            correlationId,
+            signal: ctrl.signal,
+          });
+          if (!ctrl.signal.aborted) setLowStockItems(list);
+        } else {
+          const res = await apiFetch<PageResponse<StockBalanceResponse>>("/api/inventory", {
+            params: { page: balancesPage, size: PAGE_SIZE, warehouseId: balanceWhFilter || undefined },
+            correlationId,
+            signal: ctrl.signal,
+          });
+          if (!ctrl.signal.aborted) setBalancesData(res);
+        }
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        pushFeedback("danger", extractError(err, "Failed to load stock balances."), correlationId);
+      } finally {
+        if (!ctrl.signal.aborted) setBalancesLoadedKey(balancesKey);
+      }
+    })();
     return () => ctrl.abort();
-  }, [balancesPage, balanceWhFilter, lowStockOnly, dataVersion, loadBalances]);
+  }, [balancesPage, balanceWhFilter, lowStockOnly, balancesKey, pushFeedback]);
 
   useEffect(() => {
     const ctrl = new AbortController();
-    void loadMovements(movementsPage, movementWhFilter, ctrl.signal);
+    void (async () => {
+      const correlationId = crypto.randomUUID();
+      try {
+        const res = await apiFetch<PageResponse<StockMovementResponse>>("/api/stock-movements", {
+          params: { page: movementsPage, size: PAGE_SIZE, warehouseId: movementWhFilter || undefined },
+          correlationId,
+          signal: ctrl.signal,
+        });
+        if (!ctrl.signal.aborted) setMovementsData(res);
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        pushFeedback("danger", extractError(err, "Failed to load stock movements."), correlationId);
+      } finally {
+        if (!ctrl.signal.aborted) setMovementsLoadedKey(movementsKey);
+      }
+    })();
     return () => ctrl.abort();
-  }, [movementsPage, movementWhFilter, dataVersion, loadMovements]);
+  }, [movementsPage, movementWhFilter, movementsKey, pushFeedback]);
 
   const visibleBalances = useMemo(() => {
     if (!lowStockOnly) return balancesData?.items ?? [];
