@@ -43,7 +43,10 @@ export function CatalogItemsTab({ canManage, onFeedback, onChanged }: CatalogIte
   const [activeOnly, setActiveOnly] = useState(false);
   const [page, setPage] = useState(0);
   const [data, setData] = useState<PageResponse<CatalogItemResponse> | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [manualLoading, setLoading] = useState(false);
+  const [loadedKey, setLoadedKey] = useState("");
+  const itemsKey = `${page}|${activeOnly}`;
+  const loading = manualLoading || loadedKey !== itemsKey;
 
   const [editing, setEditing] = useState<CatalogItemResponse | null>(null);
   const [sku, setSku] = useState("");
@@ -79,9 +82,24 @@ export function CatalogItemsTab({ canManage, onFeedback, onChanged }: CatalogIte
 
   useEffect(() => {
     const ctrl = new AbortController();
-    void loadItems(page, activeOnly, ctrl.signal);
+    void (async () => {
+      const correlationId = crypto.randomUUID();
+      try {
+        const res = await apiFetch<PageResponse<CatalogItemResponse>>("/api/items", {
+          params: { page, size: PAGE_SIZE, activeOnly },
+          correlationId,
+          signal: ctrl.signal,
+        });
+        if (!ctrl.signal.aborted) setData(res);
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        onFeedback("danger", extractError(err, "Failed to load catalog items."), correlationId);
+      } finally {
+        if (!ctrl.signal.aborted) setLoadedKey(itemsKey);
+      }
+    })();
     return () => ctrl.abort();
-  }, [page, activeOnly, loadItems]);
+  }, [page, activeOnly, itemsKey, onFeedback]);
 
   function resetForm() {
     setEditing(null);

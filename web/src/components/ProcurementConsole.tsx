@@ -65,7 +65,10 @@ export function ProcurementConsole() {
   const [supplierFilter, setSupplierFilter] = useState("");
   const [page, setPage] = useState(0);
   const [poData, setPoData] = useState<NormalizedPage<PurchaseOrderResponse> | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [manualLoading, setLoading] = useState(false);
+  const [loadedKey, setLoadedKey] = useState("");
+  const ordersKey = `${page}|${statusFilter}|${supplierFilter}`;
+  const loading = canView && (manualLoading || loadedKey !== ordersKey);
 
   const [selectedPo, setSelectedPo] = useState<PurchaseOrderResponse | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -126,10 +129,26 @@ export function ProcurementConsole() {
   );
 
   useEffect(() => {
+    if (!canView) return;
     const ctrl = new AbortController();
-    void loadOrders(page, statusFilter, supplierFilter, ctrl.signal);
+    void (async () => {
+      const correlationId = crypto.randomUUID();
+      try {
+        const raw = await apiFetch<unknown>("/api/purchase-orders", {
+          params: { page, size: PAGE_SIZE, status: statusFilter || undefined, supplierId: supplierFilter || undefined },
+          correlationId,
+          signal: ctrl.signal,
+        });
+        if (!ctrl.signal.aborted) setPoData(normalizeSpringPage<PurchaseOrderResponse>(raw));
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        pushFeedback("danger", extractError(err, "Failed to load purchase orders."), correlationId);
+      } finally {
+        if (!ctrl.signal.aborted) setLoadedKey(ordersKey);
+      }
+    })();
     return () => ctrl.abort();
-  }, [page, statusFilter, supplierFilter, loadOrders]);
+  }, [canView, page, statusFilter, supplierFilter, ordersKey, pushFeedback]);
 
   async function openPoDetail(id: string, openForEdit = false) {
     const correlationId = crypto.randomUUID();
@@ -198,6 +217,7 @@ export function ProcurementConsole() {
         <div className="stack-lg">
           {formOpen && canWrite && (
             <PurchaseOrderForm
+              key={editingPo ? `${editingPo.id}:${editingPo.version}` : "new"}
               editing={editingPo}
               suppliers={suppliers}
               warehouses={warehouses}
@@ -217,6 +237,7 @@ export function ProcurementConsole() {
 
           {selectedPo && (
             <PurchaseOrderDetailCard
+              key={`${selectedPo.id}:${selectedPo.version}`}
               po={selectedPo}
               warehouseLabel={warehouseMap.get(selectedPo.warehouseId) || selectedPo.warehouseId}
               canWrite={canWrite}

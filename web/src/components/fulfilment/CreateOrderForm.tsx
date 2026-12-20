@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import type {
   CreateOrderLineRequest,
@@ -49,7 +49,7 @@ export function CreateOrderForm({
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [shippingAddress, setShippingAddress] = useState("");
-  const [warehouseId, setWarehouseId] = useState("");
+  const [selectedWarehouseId, setSelectedWarehouseId] = useState("");
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<LineDraft[]>([emptyLine()]);
   const [saving, setSaving] = useState(false);
@@ -60,11 +60,7 @@ export function CreateOrderForm({
     return map;
   }, [catalogItems]);
 
-  useEffect(() => {
-    if (!warehouseId && warehouses.length > 0) {
-      setWarehouseId(warehouses[0].id);
-    }
-  }, [warehouseId, warehouses]);
+  const warehouseId = selectedWarehouseId || warehouses[0]?.id || "";
 
   const estimatedTotal = useMemo(
     () => lines.reduce((sum, l) => sum + (Number(l.quantity) || 0) * (Number(l.unitPrice) || 0), 0),
@@ -192,13 +188,13 @@ export function CreateOrderForm({
           <div className="field-col">
             <label htmlFor="ord-wh" className="field-label">Fulfilment Warehouse</label>
             {warehouses.length > 0 ? (
-              <select id="ord-wh" className="select-input" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} disabled={saving} required>
+              <select id="ord-wh" className="select-input" value={warehouseId} onChange={(e) => setSelectedWarehouseId(e.target.value)} disabled={saving} required>
                 {warehouses.map((w) => (
                   <option key={w.id} value={w.id}>{w.code} — {w.name}</option>
                 ))}
               </select>
             ) : (
-              <input id="ord-wh" type="text" className="text-input mono" placeholder="Warehouse UUID" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} disabled={saving} required />
+              <input id="ord-wh" type="text" className="text-input mono" placeholder="Warehouse UUID" value={warehouseId} onChange={(e) => setSelectedWarehouseId(e.target.value)} disabled={saving} required />
             )}
           </div>
           <div className="field-col field-span-2">

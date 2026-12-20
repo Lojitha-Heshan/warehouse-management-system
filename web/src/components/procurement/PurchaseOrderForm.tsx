@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import type { CatalogItemResponse, WarehouseResponse } from "@/types/inventory";
 import type {
@@ -52,13 +52,30 @@ export function PurchaseOrderForm({
   onCancel,
   onFeedback,
 }: PurchaseOrderFormProps) {
-  const [poNumber, setPoNumber] = useState("");
-  const [supplierId, setSupplierId] = useState("");
-  const [warehouseId, setWarehouseId] = useState("");
-  const [expectedDeliveryDate, setExpectedDeliveryDate] = useState("");
-  const [currency, setCurrency] = useState("USD");
-  const [notes, setNotes] = useState("");
-  const [lines, setLines] = useState<LineDraft[]>([emptyLine()]);
+  const [poNumber, setPoNumber] = useState(() => editing?.poNumber ?? "");
+  const [selectedSupplierId, setSelectedSupplierId] = useState(() => editing?.supplierId ?? "");
+  const [selectedWarehouseId, setSelectedWarehouseId] = useState(() => editing?.warehouseId ?? "");
+  const [expectedDeliveryDate, setExpectedDeliveryDate] = useState(() => editing?.expectedDeliveryDate ?? "");
+  const [currency, setCurrency] = useState(() => editing?.currency || "USD");
+  const [notes, setNotes] = useState(() => editing?.notes ?? "");
+  const [lines, setLines] = useState<LineDraft[]>(() =>
+    editing && editing.lines.length > 0
+      ? editing.lines.map((l) => ({
+          key: l.id || crypto.randomUUID(),
+          sku: l.sku,
+          productName: l.productName,
+          orderedQty: String(l.orderedQty),
+          unitPrice: String(l.unitPrice),
+        }))
+      : [emptyLine()]
+  );
+
+  const supplierId =
+    selectedSupplierId ||
+    suppliers.find((s) => s.status === "ACTIVE")?.id ||
+    suppliers[0]?.id ||
+    "";
+  const warehouseId = selectedWarehouseId || warehouses[0]?.id || "";
   const [saving, setSaving] = useState(false);
 
   const itemBySku = useMemo(() => {
@@ -67,35 +84,6 @@ export function PurchaseOrderForm({
     return map;
   }, [catalogItems]);
 
-  useEffect(() => {
-    if (editing) {
-      setPoNumber(editing.poNumber);
-      setSupplierId(editing.supplierId);
-      setWarehouseId(editing.warehouseId);
-      setExpectedDeliveryDate(editing.expectedDeliveryDate ?? "");
-      setCurrency(editing.currency || "USD");
-      setNotes(editing.notes ?? "");
-      setLines(
-        editing.lines.length > 0
-          ? editing.lines.map((l) => ({
-              key: l.id || crypto.randomUUID(),
-              sku: l.sku,
-              productName: l.productName,
-              orderedQty: String(l.orderedQty),
-              unitPrice: String(l.unitPrice),
-            }))
-          : [emptyLine()]
-      );
-    } else {
-      setPoNumber("");
-      setSupplierId((p) => p || suppliers.find((s) => s.status === "ACTIVE")?.id || suppliers[0]?.id || "");
-      setWarehouseId((p) => p || warehouses[0]?.id || "");
-      setExpectedDeliveryDate("");
-      setCurrency("USD");
-      setNotes("");
-      setLines([emptyLine()]);
-    }
-  }, [editing, suppliers, warehouses]);
 
   const estimatedTotal = useMemo(
     () => lines.reduce((sum, l) => sum + (Number(l.orderedQty) || 0) * (Number(l.unitPrice) || 0), 0),
@@ -214,7 +202,7 @@ export function PurchaseOrderForm({
           </div>
           <div className="field-col">
             <label htmlFor="po-sup" className="field-label">Supplier</label>
-            <select id="po-sup" className="select-input" value={supplierId} onChange={(e) => setSupplierId(e.target.value)} disabled={saving || Boolean(editing)} required>
+            <select id="po-sup" className="select-input" value={supplierId} onChange={(e) => setSelectedSupplierId(e.target.value)} disabled={saving || Boolean(editing)} required>
               <option value="">Select supplier...</option>
               {suppliers.map((s) => (
                 <option key={s.id} value={s.id}>{s.code} — {s.name}{s.status === "ACTIVE" ? "" : ` (${s.status})`}</option>
@@ -224,13 +212,13 @@ export function PurchaseOrderForm({
           <div className="field-col">
             <label htmlFor="po-wh" className="field-label">Warehouse</label>
             {warehouses.length > 0 ? (
-              <select id="po-wh" className="select-input" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} disabled={saving || Boolean(editing)} required>
+              <select id="po-wh" className="select-input" value={warehouseId} onChange={(e) => setSelectedWarehouseId(e.target.value)} disabled={saving || Boolean(editing)} required>
                 {warehouses.map((w) => (
                   <option key={w.id} value={w.id}>{w.code} — {w.name}</option>
                 ))}
               </select>
             ) : (
-              <input id="po-wh" type="text" className="text-input mono" placeholder="Warehouse UUID" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} disabled={saving || Boolean(editing)} required />
+              <input id="po-wh" type="text" className="text-input mono" placeholder="Warehouse UUID" value={warehouseId} onChange={(e) => setSelectedWarehouseId(e.target.value)} disabled={saving || Boolean(editing)} required />
             )}
           </div>
           <div className="field-col">

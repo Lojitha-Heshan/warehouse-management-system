@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import type {
   PurchaseOrderResponse,
@@ -54,18 +54,14 @@ export function PurchaseOrderDetailCard({
   const [showReceive, setShowReceive] = useState(false);
   const [grnNumber, setGrnNumber] = useState("");
   const [receiveNotes, setReceiveNotes] = useState("");
-  const [receiveQtys, setReceiveQtys] = useState<Record<string, string>>({});
-
-  useEffect(() => {
+  const [receiveQtys, setReceiveQtys] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
     for (const line of po.lines) {
       initial[line.sku] = line.remainingQty > 0 ? String(line.remainingQty) : "0";
     }
-    setReceiveQtys(initial);
-    setGrnNumber("");
-    setReceiveNotes("");
-    setShowReceive(false);
-  }, [po.id, po.version, po.lines]);
+    return initial;
+  });
+
 
   const isTerminal = po.status === "RECEIVED" || po.status === "CANCELLED";
   const canSubmit = canWrite && po.status === "DRAFT";

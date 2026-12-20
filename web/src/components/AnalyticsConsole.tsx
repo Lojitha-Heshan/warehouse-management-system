@@ -73,14 +73,20 @@ export function AnalyticsConsole() {
   const [statusFilter, setStatusFilter] = useState<"" | AlertStatus>("");
   const [alertsPage, setAlertsPage] = useState(0);
   const [alertsData, setAlertsData] = useState<PageResponse<OperationalAlertResponse> | null>(null);
-  const [alertsLoading, setAlertsLoading] = useState(true);
+  const [alertsManualLoading, setAlertsLoading] = useState(false);
+  const [alertsLoadedKey, setAlertsLoadedKey] = useState("");
+  const alertsKey = `${alertsPage}|${statusFilter}`;
+  const alertsLoading = alertsManualLoading || alertsLoadedKey !== alertsKey;
   const [syncingAlerts, setSyncingAlerts] = useState(false);
   const [ackingId, setAckingId] = useState<string | null>(null);
 
   // KPI Snapshots state
   const [snapshotsPage, setSnapshotsPage] = useState(0);
   const [snapshotsData, setSnapshotsData] = useState<PageResponse<KpiSnapshotResponse> | null>(null);
-  const [snapshotsLoading, setSnapshotsLoading] = useState(true);
+  const [snapshotsManualLoading, setSnapshotsLoading] = useState(false);
+  const [snapshotsLoadedKey, setSnapshotsLoadedKey] = useState("");
+  const snapshotsKey = `${snapshotsPage}`;
+  const snapshotsLoading = snapshotsManualLoading || snapshotsLoadedKey !== snapshotsKey;
   const [snapshotLabel, setSnapshotLabel] = useState("");
   const [capturing, setCapturing] = useState(false);
 
@@ -125,15 +131,45 @@ export function AnalyticsConsole() {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    void loadAlerts(alertsPage, statusFilter, ctrl.signal);
+    void (async () => {
+      const correlationId = crypto.randomUUID();
+      try {
+        const res = await apiFetch<PageResponse<OperationalAlertResponse>>("/api/analytics/alerts", {
+          params: { page: alertsPage, size: PAGE_SIZE, status: statusFilter || undefined },
+          correlationId,
+          signal: ctrl.signal,
+        });
+        if (!ctrl.signal.aborted) setAlertsData(res);
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        setFeedback({ tone: "danger", text: extractError(err, "Failed to load alerts."), correlationId });
+      } finally {
+        if (!ctrl.signal.aborted) setAlertsLoadedKey(alertsKey);
+      }
+    })();
     return () => ctrl.abort();
-  }, [alertsPage, statusFilter, loadAlerts]);
+  }, [alertsPage, statusFilter, alertsKey]);
 
   useEffect(() => {
     const ctrl = new AbortController();
-    void loadSnapshots(snapshotsPage, ctrl.signal);
+    void (async () => {
+      const correlationId = crypto.randomUUID();
+      try {
+        const res = await apiFetch<PageResponse<KpiSnapshotResponse>>("/api/analytics/snapshots", {
+          params: { page: snapshotsPage, size: PAGE_SIZE },
+          correlationId,
+          signal: ctrl.signal,
+        });
+        if (!ctrl.signal.aborted) setSnapshotsData(res);
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        setFeedback({ tone: "danger", text: extractError(err, "Failed to load KPI snapshots."), correlationId });
+      } finally {
+        if (!ctrl.signal.aborted) setSnapshotsLoadedKey(snapshotsKey);
+      }
+    })();
     return () => ctrl.abort();
-  }, [snapshotsPage, loadSnapshots]);
+  }, [snapshotsPage, snapshotsKey]);
 
   async function handleSyncAlerts() {
     const correlationId = crypto.randomUUID();

@@ -46,7 +46,10 @@ export function WarehousesTab({ canManage, onFeedback, onChanged }: WarehousesTa
   const [statusFilter, setStatusFilter] = useState<"" | WarehouseStatus>("");
   const [page, setPage] = useState(0);
   const [data, setData] = useState<PageResponse<WarehouseResponse> | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [manualLoading, setLoading] = useState(false);
+  const [loadedKey, setLoadedKey] = useState("");
+  const warehousesKey = `${page}|${statusFilter}`;
+  const loading = manualLoading || loadedKey !== warehousesKey;
 
   const [editing, setEditing] = useState<WarehouseResponse | null>(null);
   const [code, setCode] = useState("");
@@ -79,9 +82,24 @@ export function WarehousesTab({ canManage, onFeedback, onChanged }: WarehousesTa
 
   useEffect(() => {
     const ctrl = new AbortController();
-    void loadWarehouses(page, statusFilter, ctrl.signal);
+    void (async () => {
+      const correlationId = crypto.randomUUID();
+      try {
+        const res = await apiFetch<PageResponse<WarehouseResponse>>("/api/warehouses", {
+          params: { page, size: PAGE_SIZE, status: statusFilter || undefined },
+          correlationId,
+          signal: ctrl.signal,
+        });
+        if (!ctrl.signal.aborted) setData(res);
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        onFeedback("danger", extractError(err, "Failed to load warehouses."), correlationId);
+      } finally {
+        if (!ctrl.signal.aborted) setLoadedKey(warehousesKey);
+      }
+    })();
     return () => ctrl.abort();
-  }, [page, statusFilter, loadWarehouses]);
+  }, [page, statusFilter, warehousesKey, onFeedback]);
 
   function resetForm() {
     setEditing(null);

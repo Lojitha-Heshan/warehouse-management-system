@@ -52,7 +52,10 @@ export function FulfilmentConsole() {
   const [statusFilter, setStatusFilter] = useState<"" | OrderStatus>("");
   const [page, setPage] = useState(0);
   const [orderData, setOrderData] = useState<PageResponse<CustomerOrderResponse> | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [manualLoading, setLoading] = useState(false);
+  const [loadedKey, setLoadedKey] = useState("");
+  const ordersKey = `${page}|${statusFilter}`;
+  const loading = manualLoading || loadedKey !== ordersKey;
 
   const [formOpen, setFormOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<CustomerOrderResponse | null>(null);
@@ -106,9 +109,24 @@ export function FulfilmentConsole() {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    void loadOrders(page, statusFilter, ctrl.signal);
+    void (async () => {
+      const correlationId = crypto.randomUUID();
+      try {
+        const res = await apiFetch<PageResponse<CustomerOrderResponse>>("/api/orders", {
+          params: { page, size: PAGE_SIZE, status: statusFilter || undefined },
+          correlationId,
+          signal: ctrl.signal,
+        });
+        if (!ctrl.signal.aborted) setOrderData(res);
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        pushFeedback("danger", extractError(err, "Failed to load customer orders."), correlationId);
+      } finally {
+        if (!ctrl.signal.aborted) setLoadedKey(ordersKey);
+      }
+    })();
     return () => ctrl.abort();
-  }, [page, statusFilter, loadOrders]);
+  }, [page, statusFilter, ordersKey, pushFeedback]);
 
   async function openOrderDetail(id: string) {
     const correlationId = crypto.randomUUID();
@@ -187,6 +205,7 @@ export function FulfilmentConsole() {
 
           {selectedOrder && (
             <OrderDetailCard
+              key={`${selectedOrder.id}:${selectedOrder.status}`}
               order={selectedOrder}
               warehouseLabel={warehouseMap.get(selectedOrder.warehouseId) || selectedOrder.warehouseId}
               canCreateCancel={canCreateCancel}

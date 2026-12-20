@@ -102,11 +102,48 @@ export function OverviewDashboard() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadOverview(false, controller.signal);
+    void (async () => {
+      const correlationId = crypto.randomUUID();
+      try {
+        const overview = await apiFetch<SupplyChainOverviewResponse>(
+          "/api/analytics/overview",
+          { correlationId, signal: controller.signal }
+        );
+        if (!controller.signal.aborted) {
+          setData(overview);
+          setLastCorrelationId(correlationId);
+        }
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === "AbortError") {
+          return;
+        }
+        if (err instanceof ApiError) {
+          setError({
+            title: `API Error (HTTP ${err.status})`,
+            detail: err.message || err.body || "Failed to load overview KPIs.",
+            correlationId,
+          });
+        } else {
+          setError({
+            title: "Network / Gateway Error",
+            detail:
+              err instanceof Error
+                ? err.message
+                : "Could not reach API Gateway.",
+            correlationId,
+          });
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    })();
     return () => {
       controller.abort();
     };
-  }, [loadOverview]);
+  }, []);
 
   const filteredLowStock = useMemo(() => {
     const items = data?.lowStockItems ?? [];
