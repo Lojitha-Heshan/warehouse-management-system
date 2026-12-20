@@ -15,6 +15,9 @@ All external traffic enters through **API Gateway** (`:8080`), which validates K
 - **Optional Infrastructure (`--profile full`):**
     - Valkey `8-alpine` (`scwms-valkey`, port `6379`)
     - Apache Kafka `3.9.0` (`scwms-kafka`, port `9092`, KRaft mode)
+- **Frontend (`web/` - optional Docker `--profile web` / `--profile full`):**
+  - Next.js `16.5.3` (Turbopack, standalone output), TypeScript `6.0.3`, ESLint (`eslint-config-next`)
+  - Container image: `node:24-alpine` (`scwms-web`, port `3000`)
 
 ## Services & Routes
 
@@ -28,6 +31,17 @@ All external traffic enters through **API Gateway** (`:8080`), which validates K
 | `services/notification-service` | `8085` | `/api/notifications/**` | `/v3/api-docs/notification` |
 
 **Centralized Swagger UI:** `http://localhost:8080/swagger-ui.html` (defaults to `Procurement Service`; switch specs from the top-right dropdown).
+
+### Frontend Routes (`web/`)
+
+| Route | Workspace |
+| :--- | :--- |
+| `/` | Overview dashboard |
+| `/analytics` | Operational alerts & KPI snapshots |
+| `/inventory` | Warehouses, catalog items, stock balances & movements |
+| `/procurement` | Suppliers & purchase orders |
+| `/fulfilment` | Customer orders & shipments |
+| `/notifications` | Notification summary, logs & manual send |
 
 ## Repository Structure
 
@@ -53,7 +67,7 @@ All external traffic enters through **API Gateway** (`:8080`), which validates K
 │   ├── fulfilment-service/
 │   ├── analytics-service/
 │   └── notification-service/
-├── web/                         # Frontend workspace
+├── web/                         # Next.js web portal (Dockerfile, standalone config, src/)
 ├── .env.example                 # Environment variable template
 ├── mvnw / mvnw.cmd              # Maven Wrapper
 └── pom.xml                      # Parent POM (scwms-parent)
@@ -152,7 +166,30 @@ Prompts securely for the Keycloak `admin` password if `-Password` and `SCWMS_ADM
     - Verify low-stock listing, live Analytics Overview, KPI Snapshot capture, and Low-Stock Alert sync/acknowledge (`analytics-service`)
     - Send, summarize, list, and mark Notification as read (`notification-service`)
 
-### 5. Stop Services & Infrastructure
+### 5. Start the Frontend (`web/`)
+
+**Option A - Docker Compose (`--profile web`):**
+
+```powershell
+docker compose --env-file .env -f infra/docker-compose.yml --profile web up -d --build web
+```
+
+*(Pass `--profile full` instead of `--profile web` to include Valkey, Kafka, and `web` together. `NEXT_PUBLIC_*` values are baked at build time via Compose build `args`.)*
+
+**Option B - Local Development:**
+
+```powershell
+Set-Location web
+Copy-Item .env.example .env.local
+npm ci
+npm run dev
+```
+
+Frontend verification commands (inside `web/`): `npm run typecheck`, `npm run lint`, and `npm run build`.
+
+Access the portal at `http://localhost:3000`.
+
+### 6. Stop Services & Infrastructure
 
 Stop all 6 Java service processes (reads `logs/service-pids.json` and checks listening Java processes on ports `8080`–`8085`):
 
@@ -163,13 +200,14 @@ powershell -ExecutionPolicy Bypass -File .\scripts\stop-services.ps1
 Stop Docker containers (preserves database volume unless `-v` is passed):
 
 ```powershell
-docker compose -f infra/docker-compose.yml down
+docker compose --profile full -f infra/docker-compose.yml down
 ```
 
 ## Troubleshooting
 
 - **Missing `.env` / Compose user mismatch:** Always run `docker compose` with `--env-file .env` from the repository root so `POSTGRES_USER` matches the healthcheck (`scwms`).
 - **Port already in use (`8080`–`8085`):** Run `.\scripts\stop-services.ps1` before restarting services or launching from an IDE.
+- **Port already in use (`3000`):** Stop any local `npm run dev` process before starting `scwms-web` via Docker Compose.
 - **Unauthenticated `401` errors:** Confirm `KEYCLOAK_ISSUER_URI` is `http://localhost:8180/realms/scwms` and `scwms-keycloak` is healthy.
 - **Service startup logs:** Inspect per-service logs inside `logs/`.
 
