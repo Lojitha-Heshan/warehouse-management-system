@@ -1,4 +1,4 @@
-import { ModulePlaceholder } from "@/components/ModulePlaceholder";
+import { NotificationsConsole } from "@/components/NotificationsConsole";
 export default function NotificationsPage() {
-  return <ModulePlaceholder title="Notifications" description="Notification feed, summary counts, and read-status updates." endpoints={["/api/notifications", "/api/notifications/summary"]} stepNote="Planned Module" />;
+  return <NotificationsConsole />;
 }
