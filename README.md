@@ -1,5 +1,7 @@
 # SCWMS — Supply Chain & Warehouse Management System
 
+[![CI](https://github.com/Lojitha-Heshan/warehouse-management-system/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Lojitha-Heshan/warehouse-management-system/actions/workflows/ci.yml)
+
 Microservices-based Supply Chain & Warehouse Management System built with **Java 21**, **Spring Boot 3.4.3**, **Spring Cloud 2024.0.0**, **PostgreSQL 16**, and **Keycloak 26.0**.
 
 All external traffic enters through **API Gateway** (`:8080`), which validates Keycloak JWT access tokens and routes API and OpenAPI documentation requests to five backend microservices.
@@ -213,4 +215,6 @@ docker compose --profile full -f infra/docker-compose.yml down
 
 ## License
 
-No license file is currently specified in this repository.
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+Copyright (c) 2026 Lojitha Heshan De Silva.
