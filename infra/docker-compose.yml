@@ -38,6 +38,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'bash', '-c', 'exec 3<>/dev/tcp/127.0.0.1/9000 && printf "GET /health/ready HTTP/1.1\r\nHost: 127.0.0.1:9000\r\nConnection: close\r\n\r\n" >&3 && IFS= read -r line <&3 && [[ "$$line" == *" 200 "* ]]']
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
   # --- Phase 5 & 6 වලදී '--profile full' එක්ක activate කරන services ---
   valkey:
