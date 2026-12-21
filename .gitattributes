@@ -1,0 +1,25 @@
+* text=auto eol=lf
+
+# Unix shell scripts and Maven wrapper must use LF
+mvnw text eol=lf
+*.sh text eol=lf
+
+# Windows command and PowerShell scripts use CRLF
+mvnw.cmd text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.pdf binary
+*.jar binary
+*.zip binary

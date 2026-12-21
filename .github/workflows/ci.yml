@@ -65,3 +65,16 @@ jobs:
 
       - name: Build and test (Maven Wrapper)
         run: ./mvnw -B -ntp package
+
+  compose:
+    name: Docker Compose (Config)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Compose config (core, web, full)
+        run: |
+          docker compose --env-file .env.example -f infra/docker-compose.yml config --quiet
+          docker compose --env-file .env.example --profile web -f infra/docker-compose.yml config --quiet
+          docker compose --env-file .env.example --profile full -f infra/docker-compose.yml config --quiet
