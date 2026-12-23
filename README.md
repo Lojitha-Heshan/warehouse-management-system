@@ -20,6 +20,7 @@ All external traffic enters through **API Gateway** (`:8080`), which validates K
 - **Frontend (`web/` - optional Docker `--profile web` / `--profile full`):**
   - Next.js `16.5.3` (Turbopack, standalone output), TypeScript `6.0.3`, ESLint (`eslint-config-next`)
   - Container image: `node:24-alpine` (`scwms-web`, port `3000`)
+  - UI/UX & reliability: shared `FeedbackBanner` (copyable `X-Correlation-Id`), `ConfirmModal` for destructive actions, `PoStatusStepper` with compensation failure alerts, `401` session-expired handler, KPI skeleton shimmer, and responsive sticky-header tables
 
 ## Services & Routes
 
@@ -190,6 +191,12 @@ npm run dev
 Frontend verification commands (inside `web/`): `npm run typecheck`, `npm run lint`, and `npm run build`.
 
 Access the portal at `http://localhost:3000`.
+
+Key frontend behaviors verified across consoles:
+- API errors parse backend error codes and `X-Correlation-Id` with one-click copy in `FeedbackBanner`.
+- `401 Unauthorized` responses trigger a global session-expired warning banner in `AppShell`.
+- Purchase order and fulfilment order cancellations use accessible `ConfirmModal` dialogs (no native `window.confirm`).
+- `PurchaseOrderDetailCard` renders `PoStatusStepper` and persistent `PO_RECEIVE_COMPENSATION_FAILED` alerts.
 
 ### 6. Stop Services & Infrastructure
 
