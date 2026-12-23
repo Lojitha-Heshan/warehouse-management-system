@@ -27,7 +27,7 @@ export class ApiError extends Error {
   readonly status: number;
   readonly body: string;
 
-  constructor(status: number, body: string, message?: string) {
+  constructor(status: number, body: string, message?: string, public readonly code?: string, public readonly correlationId?: string) {
     super(message ?? `API request failed with HTTP ${status}`);
     this.name = "ApiError";
     this.status = status;
@@ -79,13 +79,19 @@ export async function apiFetch<T>(
   if (!response.ok) {
     const errorText = await response.text().catch(() => "");
     let message: string | undefined;
+    let errorCode: string | undefined;
     try {
-      const parsed = JSON.parse(errorText) as { message?: string };
+      const parsed = JSON.parse(errorText) as { message?: string; code?: string; errorCode?: string; error?: { code?: string } };
+      errorCode = extractErrorCode(parsed);
       message = parsed.message;
     } catch {
       // keep raw status fallback
     }
-    throw new ApiError(response.status, errorText, message);
+    if (response.status === 401 && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("scwms:session-expired"));
+    }
+    const respCorrelationId = response.headers.get("X-Correlation-Id") ?? correlationId;
+    throw new ApiError(response.status, errorText, message, errorCode, respCorrelationId);
   }
 
   if (response.status === 204) {
@@ -94,4 +100,16 @@ export async function apiFetch<T>(
 
   const text = await response.text();
   return (text ? JSON.parse(text) : undefined) as T;
+}
+
+function extractErrorCode(payload: unknown): string | undefined {
+  if (!payload || typeof payload !== 'object') return undefined;
+  const record = payload as Record<string, unknown>;
+  if (typeof record.code === 'string' && record.code.trim()) return record.code.trim();
+  if (typeof record.errorCode === 'string' && record.errorCode.trim()) return record.errorCode.trim();
+  if (record.error && typeof record.error === 'object') {
+    const nested = record.error as Record<string, unknown>;
+    if (typeof nested.code === 'string' && nested.code.trim()) return nested.code.trim();
+  }
+  return undefined;
 }

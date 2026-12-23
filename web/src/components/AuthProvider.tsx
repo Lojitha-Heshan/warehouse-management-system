@@ -157,3 +157,8 @@ export function useAuth(): AuthContextValue {
   }
   return ctx;
 }
+export function notifySessionExpired() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('scwms:session-expired'));
+  }
+}

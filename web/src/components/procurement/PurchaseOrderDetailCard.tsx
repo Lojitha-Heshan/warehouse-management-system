@@ -1,4 +1,6 @@
 "use client";
+import { FeedbackBanner } from '../FeedbackBanner';
+import React from "react";
 
 import { useState, type FormEvent } from "react";
 import { ApiError, apiFetch } from "@/lib/api-client";
@@ -35,7 +37,7 @@ function money(val: number | string, currency: string): string {
 }
 
 function extractError(err: unknown, fallback: string): string {
-  if (err instanceof ApiError) return `HTTP ${err.status}: ${err.message || err.body || fallback}`;
+  if (err instanceof ApiError) return `HTTP ${err.status}${err.code ? ` [${err.code}]` : ""}: ${err.message || err.body || fallback}`;
   return err instanceof Error ? err.message : fallback;
 }
 
@@ -51,6 +53,7 @@ export function PurchaseOrderDetailCard({
   onFeedback,
 }: PurchaseOrderDetailCardProps) {
   const [acting, setActing] = useState(false);
+  const [compensationAlert, setCompensationAlert] = useState<{ message: string; correlationId?: string } | null>(null);
   const [showReceive, setShowReceive] = useState(false);
   const [grnNumber, setGrnNumber] = useState("");
   const [receiveNotes, setReceiveNotes] = useState("");
@@ -80,7 +83,7 @@ export function PurchaseOrderDetailCard({
       });
       onUpdated(updated, `${label} ${updated.poNumber} (now ${updated.status}).`, correlationId);
     } catch (err: unknown) {
-      onFeedback("danger", extractError(err, `Failed to ${action} PO.`), correlationId);
+      if (err instanceof ApiError && err.code === 'PO_RECEIVE_COMPENSATION_FAILED') { setCompensationAlert({ message: err.message || `Failed to ${action} PO.`, correlationId: err.correlationId }); } onFeedback("danger", extractError(err, `Failed to ${action} PO.`), correlationId);
     } finally {
       setActing(false);
     }
@@ -120,7 +123,7 @@ export function PurchaseOrderDetailCard({
       setShowReceive(false);
       onUpdated(updated, `Recorded goods receipt for ${updated.poNumber} (now ${updated.status}).`, correlationId);
     } catch (err: unknown) {
-      onFeedback("danger", extractError(err, "Failed to receive purchase order."), correlationId);
+      if (err instanceof ApiError && err.code === 'PO_RECEIVE_COMPENSATION_FAILED') { setCompensationAlert({ message: err.message || "Failed to receive purchase order.", correlationId: err.correlationId }); } onFeedback("danger", extractError(err, "Failed to receive purchase order."), correlationId);
     } finally {
       setActing(false);
     }
@@ -128,6 +131,19 @@ export function PurchaseOrderDetailCard({
 
   return (
     <section className="card" aria-label={`Purchase order ${po.poNumber}`}>
+      <PoStatusStepper status={po.status} />
+      {compensationAlert && (
+        <div style={{ marginBottom: '12px' }}>
+          <FeedbackBanner
+            variant="warning"
+            title="Compensation Requires Attention"
+            code="PO_RECEIVE_COMPENSATION_FAILED"
+            message={compensationAlert.message}
+            correlationId={compensationAlert.correlationId}
+            onDismiss={() => setCompensationAlert(null)}
+          />
+        </div>
+      )}
       <div className="panel-header" style={{ marginBottom: "0.85rem" }}>
         <div>
           <h3>
@@ -226,5 +242,49 @@ export function PurchaseOrderDetailCard({
         </form>
       )}
     </section>
+  );
+}
+const PO_STATUS_STEPS = ['DRAFT', 'SUBMITTED', 'APPROVED', 'RECEIVED'] as const;
+
+function PoStatusStepper({ status }: { status?: string }) {
+  const normalized = (status ?? '').toUpperCase();
+  const activeIdx = PO_STATUS_STEPS.indexOf(normalized as (typeof PO_STATUS_STEPS)[number]);
+
+  return (
+    <div
+      aria-label="Purchase order status"
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+        flexWrap: 'wrap',
+        margin: '10px 0 14px',
+      }}
+    >
+      {PO_STATUS_STEPS.map((step, idx) => {
+        const done = activeIdx >= 0 && idx <= activeIdx;
+        const current = idx === activeIdx;
+        return (
+          <React.Fragment key={step}>
+            <span
+              style={{
+                padding: '4px 10px',
+                borderRadius: '999px',
+                fontSize: '0.78rem',
+                fontWeight: current ? 700 : 500,
+                border: current ? '1px solid #1d4ed8' : '1px solid var(--border-strong, #cbd5e1)',
+                background: current ? '#eff6ff' : done ? '#f0fdf4' : '#f8fafc',
+                color: current ? '#1d4ed8' : done ? '#166534' : '#64748b',
+              }}
+            >
+              {idx + 1}. {step}
+            </span>
+            {idx < PO_STATUS_STEPS.length - 1 && (
+              <span style={{ color: '#94a3b8', fontSize: '0.85rem' }}>-&gt;</span>
+            )}
+          </React.Fragment>
+        );
+      })}
+    </div>
   );
 }
