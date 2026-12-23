@@ -1170,3 +1170,46 @@ a:focus-visible {
   background-size: 200% 100%;
   animation: scwms-shimmer 1.4s ease-in-out infinite;
 }
+/* === P1 Polish: Responsive Tables & Sticky Headers === */
+.table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+  border-radius: 10px;
+}
+
+.data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface, #ffffff);
+  box-shadow: inset 0 -1px 0 var(--border, #e2e8f0);
+}
+
+.data-table th,
+.data-table td {
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 8px 10px;
+    font-size: 0.85rem;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}
