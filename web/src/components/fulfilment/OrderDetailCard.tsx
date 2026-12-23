@@ -1,4 +1,5 @@
 "use client";
+import { ConfirmModal } from '../ConfirmModal';
 
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, apiFetch } from "@/lib/api-client";
@@ -68,6 +69,7 @@ export function OrderDetailCard({
   onFeedback,
 }: OrderDetailCardProps) {
   const [acting, setActing] = useState(false);
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [showDispatch, setShowDispatch] = useState(false);
   const [shipmentNumber, setShipmentNumber] = useState("");
   const [carrier, setCarrier] = useState("");
@@ -101,7 +103,7 @@ export function OrderDetailCard({
   const canCancel = canCreateCancel && (order.status === "PENDING" || order.status === "RESERVED");
 
   async function runOrderAction(action: "reserve" | "cancel", label: string) {
-    if (action === "cancel" && !window.confirm(`Cancel order ${order.orderNumber}?`)) return;
+    // Cancel confirmation is handled by ConfirmModal
     const correlationId = crypto.randomUUID();
     setActing(true);
     try {
@@ -191,7 +193,7 @@ export function OrderDetailCard({
             </button>
           )}
           {canCancel && (
-            <button type="button" className="btn btn-danger btn-sm" disabled={acting} onClick={() => void runOrderAction("cancel", "Cancelled")}>
+            <button type="button" className="btn btn-danger btn-sm" disabled={acting} onClick={() => setConfirmCancelOpen(true)}>
               Cancel Order
             </button>
           )}
@@ -289,7 +291,21 @@ export function OrderDetailCard({
             <div className="kv-item"><span className="kv-label">Dispatched</span><span className="kv-value tabular">{fmtTime(linkedShipment.dispatchedAt)}</span></div>
             <div className="kv-item"><span className="kv-label">Delivered</span><span className="kv-value tabular">{fmtTime(linkedShipment.deliveredAt)}</span></div>
           </div>
-        </div>
+          <ConfirmModal
+        open={confirmCancelOpen}
+        title={`Cancel Order ${order.orderNumber}?`}
+        description="This action will mark the customer order as CANCELLED and cannot be undone."
+        confirmLabel="Cancel Order"
+        cancelLabel="Keep Order"
+        tone="danger"
+        busy={acting}
+        onCancel={() => setConfirmCancelOpen(false)}
+        onConfirm={() => {
+          setConfirmCancelOpen(false);
+          void runOrderAction("cancel", "Cancelled");
+        }}
+      />
+    </div>
       )}
     </section>
   );
