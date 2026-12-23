@@ -1,4 +1,5 @@
 "use client";
+import { ConfirmModal } from '../ConfirmModal';
 import { FeedbackBanner } from '../FeedbackBanner';
 import React from "react";
 
@@ -53,6 +54,7 @@ export function PurchaseOrderDetailCard({
   onFeedback,
 }: PurchaseOrderDetailCardProps) {
   const [acting, setActing] = useState(false);
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [compensationAlert, setCompensationAlert] = useState<{ message: string; correlationId?: string } | null>(null);
   const [showReceive, setShowReceive] = useState(false);
   const [grnNumber, setGrnNumber] = useState("");
@@ -73,7 +75,7 @@ export function PurchaseOrderDetailCard({
   const canReceiveNow = canReceive && (po.status === "APPROVED" || po.status === "PARTIALLY_RECEIVED");
 
   async function runAction(action: "submit" | "approve" | "cancel", label: string) {
-    if (action === "cancel" && !window.confirm(`Cancel purchase order ${po.poNumber}?`)) return;
+    // Cancel confirmation is handled by ConfirmModal
     const correlationId = crypto.randomUUID();
     setActing(true);
     try {
@@ -168,7 +170,7 @@ export function PurchaseOrderDetailCard({
             </button>
           )}
           {canCancelNow && (
-            <button type="button" className="btn btn-danger btn-sm" disabled={acting} onClick={() => void runAction("cancel", "Cancelled")}>Cancel PO</button>
+            <button type="button" className="btn btn-danger btn-sm" disabled={acting} onClick={() => setConfirmCancelOpen(true)}>Cancel PO</button>
           )}
           <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>Close</button>
         </div>
@@ -238,7 +240,21 @@ export function PurchaseOrderDetailCard({
           ))}
           <div className="form-actions">
             <button type="submit" className="btn btn-primary" disabled={acting}>{acting ? "Posting Receipt..." : "Confirm Receipt"}</button>
-          </div>
+            <ConfirmModal
+        open={confirmCancelOpen}
+        title={`Cancel Purchase Order ${po.poNumber}?`}
+        description="This action will mark the purchase order as CANCELLED and cannot be undone."
+        confirmLabel="Cancel PO"
+        cancelLabel="Keep PO"
+        tone="danger"
+        busy={acting}
+        onCancel={() => setConfirmCancelOpen(false)}
+        onConfirm={() => {
+          setConfirmCancelOpen(false);
+          void runAction("cancel", "Cancelled");
+        }}
+      />
+    </div>
         </form>
       )}
     </section>
