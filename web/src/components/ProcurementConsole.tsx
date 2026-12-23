@@ -205,13 +205,11 @@ export function ProcurementConsole() {
       )}
 
       {!canView && (
-        <div className="banner banner-danger" role="alert">
-          <div>
-            <strong>Restricted:</strong> Your Keycloak roles ({user?.roles.join(", ") || "none"}) do not include{" "}
-            <span className="mono">ADMIN</span>, <span className="mono">PROCUREMENT_MANAGER</span>,{" "}
-            <span className="mono">PROCUREMENT_OFFICER</span>, or <span className="mono">WAREHOUSE_STAFF</span> required to view procurement records.
-          </div>
-        </div>
+        <FeedbackBanner
+          variant="error"
+          title="Restricted"
+          message={`Your Keycloak roles (${user?.roles.join(", ") || "none"}) do not include ADMIN, PROCUREMENT_MANAGER, PROCUREMENT_OFFICER, or WAREHOUSE_STAFF required to view procurement records.`}
+        />
       )}
 
       {canView && tab === "orders" && (

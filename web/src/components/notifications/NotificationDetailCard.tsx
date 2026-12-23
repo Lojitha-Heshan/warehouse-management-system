@@ -1,4 +1,5 @@
 "use client";
+import { FeedbackBanner } from '../FeedbackBanner';
 
 import { useState } from "react";
 import { ApiError, apiFetch } from "@/lib/api-client";
@@ -92,8 +93,12 @@ export function NotificationDetailCard({
       </div>
 
       {notification.errorMessage && (
-        <div className="banner banner-danger" role="alert" style={{ marginBottom: "1rem" }}>
-          <div><strong>Delivery Error:</strong> {notification.errorMessage}</div>
+        <div style={{ marginBottom: "1rem" }}>
+          <FeedbackBanner
+            variant="error"
+            title="Delivery Error"
+            message={notification.errorMessage}
+          />
         </div>
       )}
 
