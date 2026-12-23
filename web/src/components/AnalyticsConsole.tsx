@@ -1,4 +1,5 @@
 "use client";
+import { FeedbackBanner } from './FeedbackBanner';
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ApiError, apiFetch } from "@/lib/api-client";
@@ -289,22 +290,13 @@ export function AnalyticsConsole() {
       </div>
 
       {feedback && (
-        <div
-          className={`banner ${feedback.tone === "ok" ? "banner-ok" : "banner-danger"}`}
-          role={feedback.tone === "danger" ? "alert" : "status"}
-        >
-          <div>
-            <strong>{feedback.tone === "ok" ? "Success:" : "Error:"}</strong> {feedback.text}
-            {feedback.correlationId && (
-              <div className="mono" style={{ fontSize: "0.72rem", marginTop: "0.2rem" }}>
-                X-Correlation-Id: {feedback.correlationId}
-              </div>
-            )}
-          </div>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setFeedback(null)}>
-            Dismiss
-          </button>
-        </div>
+        <FeedbackBanner
+          variant={feedback.tone === "ok" ? "success" : "error"}
+          title={feedback.tone === "ok" ? "Success" : "Error"}
+          message={feedback.text}
+          correlationId={feedback.correlationId}
+          onDismiss={() => setFeedback(null)}
+        />
       )}
 
       {tab === "alerts" && (
