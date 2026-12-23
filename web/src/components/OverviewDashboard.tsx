@@ -1,4 +1,5 @@
 "use client";
+import { FeedbackBanner } from './FeedbackBanner';
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -275,31 +276,22 @@ export function OverviewDashboard() {
       )}
 
       {error && (
-        <div className="banner banner-danger" role="alert">
-          <div>
-            <strong>{error.title}:</strong> {error.detail}
-            <div className="mono" style={{ fontSize: "0.72rem", marginTop: "0.2rem" }}>
-              X-Correlation-Id: {error.correlationId}
-            </div>
-          </div>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => void loadOverview(true)}
-          >
-            Retry
-          </button>
-        </div>
+        <FeedbackBanner
+          variant="error"
+          title={error.title}
+          message={error.detail}
+          correlationId={error.correlationId}
+          onRetry={() => void loadOverview(true)}
+          retryLabel="Retry"
+        />
       )}
 
       {data && data.degradedServices.length > 0 && (
-        <div className="banner banner-warn" role="status">
-          <div>
-            <strong>Degraded upstream services:</strong>{" "}
-            <span className="mono">{data.degradedServices.join(", ")}</span>.
-            Some KPI figures may be incomplete.
-          </div>
-        </div>
+        <FeedbackBanner
+          variant="warning"
+          title="Degraded upstream services"
+          message={`${data.degradedServices.join(", ")}. Some KPI figures may be incomplete.`}
+        />
       )}
 
       <section className="kpi-grid" aria-label="Supply chain KPIs">
