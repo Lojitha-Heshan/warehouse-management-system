@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, apiFetch } from "@/lib/api-client";
-import { ITEM_CATEGORIES, UNIT_OF_MEASURES } from "@/lib/constants";
+import { ITEM_CATEGORIES, ITEM_SUB_CATEGORIES, UNIT_OF_MEASURES } from "@/lib/constants";
 import type { PageResponse } from "@/types/common";
 import type {
   CatalogItemResponse,
@@ -17,6 +17,31 @@ interface CatalogItemsTabProps {
 }
 
 const PAGE_SIZE = 10;
+const CATEGORY_SEPARATOR = " > ";
+
+function splitCategory(raw: string | null | undefined): { main: string; sub: string } {
+  if (!raw) return { main: "", sub: "" };
+  const idx = raw.indexOf(CATEGORY_SEPARATOR);
+  if (idx === -1) return { main: raw.trim(), sub: "" };
+  return {
+    main: raw.slice(0, idx).trim(),
+    sub: raw.slice(idx + CATEGORY_SEPARATOR.length).trim(),
+  };
+}
+
+function combineCategory(main: string, sub: string): string {
+  const m = main.trim();
+  const s = sub.trim();
+  if (m && s) return `${m}${CATEGORY_SEPARATOR}${s}`;
+  return m || s;
+}
+
+function getSubCategoryOptions(main: string): readonly string[] {
+  const trimmed = main.trim().toLowerCase();
+  if (!trimmed) return [];
+  const matchKey = Object.keys(ITEM_SUB_CATEGORIES).find((key) => key.toLowerCase() === trimmed);
+  return matchKey ? ITEM_SUB_CATEGORIES[matchKey] : [];
+}
 
 function formatInt(value: number): string {
   return new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(value);
@@ -52,13 +77,16 @@ export function CatalogItemsTab({ canManage, onFeedback, onChanged }: CatalogIte
   const [editing, setEditing] = useState<CatalogItemResponse | null>(null);
   const [sku, setSku] = useState("");
   const [name, setName] = useState("");
-  const [category, setCategory] = useState("");
+  const [mainCategory, setMainCategory] = useState("");
+  const [subCategory, setSubCategory] = useState("");
   const [unitOfMeasure, setUnitOfMeasure] = useState("UNIT");
   const [reorderLevel, setReorderLevel] = useState("10");
   const [unitCost, setUnitCost] = useState("0.00");
   const [description, setDescription] = useState("");
   const [active, setActive] = useState(true);
   const [saving, setSaving] = useState(false);
+
+  const subCategoryOptions = getSubCategoryOptions(mainCategory);
 
   const loadItems = useCallback(
       async (targetPage: number, onlyActive: boolean, signal?: AbortSignal) => {
@@ -106,7 +134,8 @@ export function CatalogItemsTab({ canManage, onFeedback, onChanged }: CatalogIte
     setEditing(null);
     setSku("");
     setName("");
-    setCategory("");
+    setMainCategory("");
+    setSubCategory("");
     setUnitOfMeasure("UNIT");
     setReorderLevel("10");
     setUnitCost("0.00");
@@ -115,10 +144,12 @@ export function CatalogItemsTab({ canManage, onFeedback, onChanged }: CatalogIte
   }
 
   function startEdit(item: CatalogItemResponse) {
+    const { main, sub } = splitCategory(item.category);
     setEditing(item);
     setSku(item.sku);
     setName(item.name);
-    setCategory(item.category ?? "");
+    setMainCategory(main);
+    setSubCategory(sub);
     setUnitOfMeasure(item.unitOfMeasure ?? "");
     setReorderLevel(String(item.reorderLevel ?? 0));
     setUnitCost(item.unitCost === null || item.unitCost === undefined ? "" : String(item.unitCost));
@@ -133,6 +164,15 @@ export function CatalogItemsTab({ canManage, onFeedback, onChanged }: CatalogIte
     const trimmedName = name.trim();
     if ((!editing && !trimmedSku) || !trimmedName) {
       onFeedback("danger", "SKU and item name are required.");
+      return;
+    }
+
+    const combinedCategory = combineCategory(mainCategory, subCategory);
+    if (combinedCategory.length > 80) {
+      onFeedback(
+          "danger",
+          "Combined Main Category and Sub-Category cannot exceed 80 characters."
+      );
       return;
     }
 
@@ -159,7 +199,7 @@ export function CatalogItemsTab({ canManage, onFeedback, onChanged }: CatalogIte
     const commonFields = {
       name: trimmedName,
       description: description.trim() || undefined,
-      category: category.trim() || undefined,
+      category: combinedCategory || undefined,
       unitOfMeasure: unitOfMeasure.trim() || undefined,
       reorderLevel: parsedReorder,
       unitCost: parsedCost,
@@ -228,7 +268,7 @@ export function CatalogItemsTab({ canManage, onFeedback, onChanged }: CatalogIte
                         type="text"
                         className="text-input mono"
                         maxLength={64}
-                        placeholder="e.g. SKU-VALVE-100"
+                        placeholder="e.g. SKU-ELC-302"
                         value={sku}
                         onChange={(e) => setSku(e.target.value)}
                         disabled={saving || Boolean(editing)}
@@ -242,7 +282,7 @@ export function CatalogItemsTab({ canManage, onFeedback, onChanged }: CatalogIte
                         type="text"
                         className="text-input"
                         maxLength={150}
-                        placeholder="e.g. Hydraulic Control Valve"
+                        placeholder="e.g. ACL Earth Wire 2.5mm"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         disabled={saving}
@@ -250,21 +290,44 @@ export function CatalogItemsTab({ canManage, onFeedback, onChanged }: CatalogIte
                     />
                   </div>
                   <div className="field-col">
-                    <label htmlFor="item-category" className="field-label">Category (max 80)</label>
+                    <label htmlFor="item-category" className="field-label">Main Category</label>
                     <input
                         id="item-category"
                         type="text"
                         list="item-category-options"
                         className="text-input"
                         maxLength={80}
-                        placeholder="Select or type category..."
-                        value={category}
-                        onChange={(e) => setCategory(e.target.value)}
+                        placeholder="Select or type main category..."
+                        value={mainCategory}
+                        onChange={(e) => setMainCategory(e.target.value)}
                         disabled={saving}
                     />
                     <datalist id="item-category-options">
                       {ITEM_CATEGORIES.map((cat) => (
                           <option key={cat} value={cat} />
+                      ))}
+                    </datalist>
+                  </div>
+                  <div className="field-col">
+                    <label htmlFor="item-subcategory" className="field-label">Sub-Category (optional)</label>
+                    <input
+                        id="item-subcategory"
+                        type="text"
+                        list="item-subcategory-options"
+                        className="text-input"
+                        maxLength={80}
+                        placeholder={
+                          subCategoryOptions.length > 0
+                              ? "Select or type sub-category..."
+                              : "Type sub-category..."
+                        }
+                        value={subCategory}
+                        onChange={(e) => setSubCategory(e.target.value)}
+                        disabled={saving}
+                    />
+                    <datalist id="item-subcategory-options">
+                      {subCategoryOptions.map((sub) => (
+                          <option key={sub} value={sub} />
                       ))}
                     </datalist>
                   </div>
@@ -303,7 +366,7 @@ export function CatalogItemsTab({ canManage, onFeedback, onChanged }: CatalogIte
                     />
                   </div>
                   <div className="field-col">
-                    <label htmlFor="item-cost" className="field-label">Unit Cost</label>
+                    <label htmlFor="item-cost" className="field-label">Unit Cost (LKR)</label>
                     <input
                         id="item-cost"
                         type="number"
@@ -315,7 +378,7 @@ export function CatalogItemsTab({ canManage, onFeedback, onChanged }: CatalogIte
                         disabled={saving}
                     />
                   </div>
-                  <div className="field-col field-span-2">
+                  <div className="field-col">
                     <label htmlFor="item-desc" className="field-label">Description</label>
                     <input
                         id="item-desc"
@@ -399,33 +462,45 @@ export function CatalogItemsTab({ canManage, onFeedback, onChanged }: CatalogIte
               ) : !data || data.items.length === 0 ? (
                   <tr><td colSpan={8} className="empty-state">No catalog items found.</td></tr>
               ) : (
-                  data.items.map((item) => (
-                      <tr key={item.id}>
-                        <td className="mono">{item.sku}</td>
-                        <td>
-                          <strong>{item.name}</strong>
-                          {item.description && <div className="alert-message">{item.description}</div>}
-                        </td>
-                        <td>{item.category || "—"}</td>
-                        <td className="mono">{item.unitOfMeasure || "—"}</td>
-                        <td className="text-right tabular">{formatInt(item.reorderLevel)}</td>
-                        <td className="text-right tabular">{formatMoney(item.unitCost)}</td>
-                        <td>
-                      <span className={`pill ${item.active ? "pill-ok" : "pill-neutral"}`}>
-                        {item.active ? "ACTIVE" : "INACTIVE"}
-                      </span>
-                        </td>
-                        <td className="text-right">
-                          {canManage ? (
-                              <button type="button" className="btn btn-secondary btn-sm" onClick={() => startEdit(item)}>
-                                Edit
-                              </button>
-                          ) : (
-                              <span className="muted-note">—</span>
-                          )}
-                        </td>
-                      </tr>
-                  ))
+                  data.items.map((item) => {
+                    const { main, sub } = splitCategory(item.category);
+                    return (
+                        <tr key={item.id}>
+                          <td className="mono">{item.sku}</td>
+                          <td>
+                            <strong>{item.name}</strong>
+                            {item.description && <div className="alert-message">{item.description}</div>}
+                          </td>
+                          <td>
+                            {!main && !sub ? (
+                                "—"
+                            ) : (
+                                <>
+                                  <strong>{main}</strong>
+                                  {sub && <div className="muted-note">{sub}</div>}
+                                </>
+                            )}
+                          </td>
+                          <td className="mono">{item.unitOfMeasure || "—"}</td>
+                          <td className="text-right tabular">{formatInt(item.reorderLevel)}</td>
+                          <td className="text-right tabular">{formatMoney(item.unitCost)}</td>
+                          <td>
+                        <span className={`pill ${item.active ? "pill-ok" : "pill-neutral"}`}>
+                          {item.active ? "ACTIVE" : "INACTIVE"}
+                        </span>
+                          </td>
+                          <td className="text-right">
+                            {canManage ? (
+                                <button type="button" className="btn btn-secondary btn-sm" onClick={() => startEdit(item)}>
+                                  Edit
+                                </button>
+                            ) : (
+                                <span className="muted-note">—</span>
+                            )}
+                          </td>
+                        </tr>
+                    );
+                  })
               )}
               </tbody>
             </table>

@@ -11,6 +11,68 @@ export const ITEM_CATEGORIES = [
     "Other",
 ] as const;
 
+export const ITEM_SUB_CATEGORIES: Record<string, readonly string[]> = {
+    Electrical: [
+        "Building Wires - Earth Wire",
+        "Building Wires - Single Core Cu-PVC Insulation",
+        "Building Wires - Twin & Earth Cable",
+        "Switches & Sockets",
+        "Breakers & Distribution Boards",
+        "Conduits & Trunking",
+        "Lighting & Fixtures",
+    ],
+    Construction: [
+        "Cement & Binders",
+        "Ready-Mix & Concrete",
+        "Dry Mortar & Tile Adhesive",
+        "Aggregates & Sand",
+        "Blocks & Masonry",
+        "Waterproofing",
+    ],
+    "Steel & Reinforcement": [
+        "QST Re-Bars",
+        "Mild Steel Bars",
+        "Wire Rods & Binding Wire",
+        "Welded Mesh",
+        "GI Pipes & Box Bars",
+        "Angles, Channels & Plates",
+    ],
+    "Plumbing & Water": [
+        "uPVC Pressure Pipes",
+        "Drainage & Waste Pipes",
+        "Pipe Fittings & Valves",
+        "Water Tanks & Pumps",
+        "Taps & Sanitaryware",
+    ],
+    "Tools & Hardware": [
+        "Power Tools",
+        "Hand Tools",
+        "Measuring & Layout",
+        "Cutting & Grinding Discs",
+    ],
+    "Paints & Chemicals": [
+        "Interior Emulsion",
+        "Exterior Weatherproof",
+        "Primers & Undercoats",
+        "Adhesives & Sealants",
+        "Thinners & Solvents",
+    ],
+    "Safety Equipment": [
+        "Helmets & Head Protection",
+        "Gloves & Hand Protection",
+        "Safety Footwear",
+        "Eye & Respiratory PPE",
+        "Hi-Vis & Harnesses",
+    ],
+    "Fasteners & Fittings": [
+        "Nails",
+        "Screws & Wall Plugs",
+        "Bolts, Nuts & Washers",
+        "Anchor Bolts",
+        "Hinges & Locks",
+    ],
+};
+
 export const UNIT_OF_MEASURES = [
     { value: "UNIT", label: "UNIT (Single Item)" },
     { value: "BAG", label: "BAG (Cement, Putty, etc.)" },
