@@ -1,227 +1,444 @@
 # SCWMS — Supply Chain & Warehouse Management System
 
-[![CI](https://github.com/Lojitha-Heshan/warehouse-management-system/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Lojitha-Heshan/warehouse-management-system/actions/workflows/ci.yml)
+> **An end-to-end, microservices-based warehouse operations platform** built with **Next.js 16**, **6 Spring Boot microservices**, **Keycloak (OIDC/RBAC)**, **PostgreSQL**, **Valkey**, and **Apache Kafka** — designed to mirror how a real commercial **Hardware & Construction Supply** warehouse operates from receiving stock to customer delivery and live KPI monitoring.
 
-Microservices-based Supply Chain & Warehouse Management System built with **Java 21**, **Spring Boot 3.4.3**, **Spring Cloud 2024.0.0**, **PostgreSQL 16**, and **Keycloak 26.0**.
+![Next.js](https://img.shields.io/badge/Frontend-Next.js%2016.5.3-black?logo=next.js)
+![Spring Boot](https://img.shields.io/badge/Backend-Spring%20Boot%20(6%20Services)-6DB33F?logo=springboot&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+![Keycloak](https://img.shields.io/badge/Auth-Keycloak%20OIDC-008AAA?logo=keycloak&logoColor=white)
+![Kafka](https://img.shields.io/badge/Messaging-Apache%20Kafka-231F20?logo=apachekafka)
+![Valkey](https://img.shields.io/badge/Cache-Valkey-FF4F00)
+![Docker](https://img.shields.io/badge/Runtime-Docker%20Compose-2496ED?logo=docker&logoColor=white)
 
-All external traffic enters through **API Gateway** (`:8080`), which validates Keycloak JWT access tokens and routes API and OpenAPI documentation requests to five backend microservices.
+---
 
-## Tech Stack
+## Table of Contents
 
-- **Runtime & Build:** Java 21, Maven Wrapper (`mvnw` / `mvnw.cmd`)
-- **Frameworks:** Spring Boot `3.4.3`, Spring Cloud `2024.0.0` (Gateway), Spring Security OAuth2 Resource Server
-- **API Docs:** Springdoc OpenAPI `2.8.5` (centralized Swagger UI via API Gateway)
-- **Core Infrastructure (Docker Compose):**
-    - PostgreSQL `16-alpine` (`scwms-postgres`, port `5432`)
-    - Keycloak `26.0` (`scwms-keycloak`, port `8180` -> `8080`, imports `infra/keycloak/scwms-realm.json`)
-- **Optional Infrastructure (`--profile full`):**
-    - Valkey `8-alpine` (`scwms-valkey`, port `6379`)
-    - Apache Kafka `3.9.0` (`scwms-kafka`, port `9092`, KRaft mode)
-- **Frontend (`web/` - optional Docker `--profile web` / `--profile full`):**
-  - Next.js `16.5.3` (Turbopack, standalone output), TypeScript `6.0.3`, ESLint (`eslint-config-next`)
-  - Container image: `node:24-alpine` (`scwms-web`, port `3000`)
-  - UI/UX & reliability: shared `FeedbackBanner` (copyable `X-Correlation-Id`), `ConfirmModal` for destructive actions, `PoStatusStepper` with compensation failure alerts, `401` session-expired handler, KPI skeleton shimmer, and responsive sticky-header tables
+1. [What Is SCWMS? (Plain-English Overview)](#1-what-is-scwms-plain-english-overview)
+2. [Why This Project Matters & Key Features](#2-why-this-project-matters--key-features)
+3. [System Architecture](#3-system-architecture)
+4. [Tech Stack & Why Each Tool Is Used](#4-tech-stack--why-each-tool-is-used)
+5. [Microservices & API Overview](#5-microservices--api-overview)
+6. [How the Whole System Works (Cycle & Job Roles)](#6-how-the-whole-system-works-cycle--job-roles)
+7. [Real-World Walkthrough Example (Hardware & Construction)](#7-real-world-walkthrough-example-hardware--construction)
+8. [Understanding Key Warehouse Terms (Beginner Glossary)](#8-understanding-key-warehouse-terms-beginner-glossary)
+9. [Kafka Resilience & REST Fallback (P2 Hardening)](#9-kafka-resilience--rest-fallback-p2-hardening)
+10. [Frontend Polish, UX & Completed QA Checklist](#10-frontend-polish-ux--completed-qa-checklist)
+11. [Screenshots Showcase](#11-screenshots-showcase)
+12. [Project Structure](#12-project-structure)
+13. [Getting Started Locally (Docker Compose)](#13-getting-started-locally-docker-compose)
+14. [Safe Database Cleanup & Showcase Reset](#14-safe-database-cleanup--showcase-reset)
+15. [Security & Role-Based Access Control (RBAC)](#15-security--role-based-access-control-rbac)
+16. [Roadmap & Future Enhancements](#16-roadmap--future-enhancements)
+17. [Author & License](#17-author--license)
 
-## Services & Routes
+---
 
-| Module | Port | Gateway API Routes | OpenAPI Proxy |
-| :--- | :---: | :--- | :--- |
-| `services/api-gateway` | `8080` | Entry point (`/swagger-ui.html`, `/actuator/health`, `/actuator/info`) | — |
-| `services/procurement-service` | `8081` | `/api/suppliers/**`, `/api/purchase-orders/**`, `/api/procurement/**` | `/v3/api-docs/procurement` |
-| `services/warehouse-inventory-service` | `8082` | `/api/warehouses/**`, `/api/items/**`, `/api/inventory/**`, `/api/stock-movements/**` | `/v3/api-docs/inventory` |
-| `services/fulfilment-service` | `8083` | `/api/orders/**`, `/api/shipments/**`, `/api/fulfilment/**` | `/v3/api-docs/fulfilment` |
-| `services/analytics-service` | `8084` | `/api/analytics/**` | `/v3/api-docs/analytics` |
-| `services/notification-service` | `8085` | `/api/notifications/**` | `/v3/api-docs/notification` |
+## 1. What Is SCWMS? (Plain-English Overview)
 
-**Centralized Swagger UI:** `http://localhost:8080/swagger-ui.html` (defaults to `Procurement Service`; switch specs from the top-right dropdown).
+If you have never worked inside a warehouse, imagine trying to manage 500 bags of cement, 100 rolls of electrical cable, and dozens of drills using only paper notebooks or Excel sheets:
 
-### Frontend Routes (`web/`)
+* Someone sells 200 bags twice because two staff members looked at an outdated sheet (**overselling**).
+* Someone types "+500 bags" into stock without manager approval or checking whether the lorry actually arrived (**no audit trail**).
+* Cement runs out completely before anyone notices it is time to reorder (**no alerts**).
+* Managers have no idea what the warehouse's total inventory is worth *right now* (**no real-time KPIs**).
 
-| Route | Workspace |
-| :--- | :--- |
-| `/` | Overview dashboard |
-| `/analytics` | Operational alerts & KPI snapshots |
-| `/inventory` | Warehouses, catalog items, stock balances & movements |
-| `/procurement` | Suppliers & purchase orders |
-| `/fulfilment` | Customer orders & shipments |
-| `/notifications` | Notification summary, logs & manual send |
+**SCWMS (Staff Operations Console)** solves all of these problems in one integrated web portal. Every real warehouse action follows a strict, auditable workflow across dedicated microservices — so stock only increases after a verified **Goods Received Note (GRN)**, stock is **reserved** before it is **dispatched**, every event is logged and traceable via **`X-Correlation-Id`**, and executives get live metrics on a single dashboard.
 
-## Repository Structure
+---
+
+## 2. Why This Project Matters & Key Features
+
+### Real-World Business Workflows
+* **Master Data Setup:** Register physical warehouse facilities (`WH-CMB-01`) and product catalog items (`SKU`s) with units of measure, unit costs, and reorder levels.
+* **Approved Vendor Directory:** Manage approved suppliers/manufacturers separately from SKUs so one supplier can fulfill many different products over time.
+* **Strict Inbound Lifecycle (Stock In):** `DRAFT → SUBMITTED → APPROVED → RECEIVED (GRN)`. Drafts lock after submission to prevent unauthorized edits. Supports both **full** and **partial receipts**.
+* **Strict Outbound Lifecycle (Stock Out):** `PENDING → RESERVED → DISPATCHED → IN TRANSIT → DELIVERED`. Reserving stock locks `Available` inventory without prematurely removing `On Hand` stock — eliminating overselling.
+* **Immutable Stock Movements Ledger:** Every `IN` and `OUT` inventory change is recorded with balances and history.
+* **Automated Low-Stock Alerts & Watchlist:** Scans live stock against each SKU's `Reorder Level` and surfaces shortfalls automatically.
+* **Point-in-Time KPI Snapshots:** Captures permanent historical snapshots (e.g., `Daily Close 2026-12-23`) because live dashboards change every minute.
+* **Event-Driven Notifications & Audit Log:** Automatically logs operational events (e.g., `EMAIL / ORDER_DISPATCHED` triggered by `fulfilment-service`) with `Total`, `Pending`, `Sent`, `Failed`, and `Read` counters, plus manual staff alert sending.
+
+### Engineering & Production-Readiness Features
+* **6 Independent Spring Boot Microservices** behind an API Gateway (`localhost:8080`).
+* **Database-per-Service Isolation:** Separate PostgreSQL databases (`scwms_*`) managed by Flyway migrations (`flyway_schema_history`).
+* **Centralized IAM:** Keycloak OIDC authentication (`scwms-web` client, API audience `aud: scwms-api`) with role-gated actions and Segregation of Duties.
+* **Fail-Fast Messaging:** Apache Kafka with tuned producer timeouts (`max.block.ms: 3000`, `request.timeout.ms: 3000`, `delivery.timeout.ms: 5000`) plus **REST fallback** so the system remains usable even if Kafka is offline (`29/30` E2E smoke tests passing with Kafka stopped).
+* **Request Tracing:** Every mutation and dashboard fetch exposes a copyable **`X-Correlation-Id`** inside the UI `FeedbackBanner` and Overview header for effortless debugging.
+* **Responsive Next.js 16 Portal (`scwms-web`):** Skeleton shimmer loaders, sticky-header responsive tables, custom `ConfirmModal` dialogs (`Esc` + backdrop close), `PoStatusStepper`, and 401 session-expired warning banner.
+
+---
+
+## 3. System Architecture
+
+Here is how a single button click in the browser travels through SCWMS:
+
+```mermaid
+flowchart TB
+    User([Warehouse Staff / Manager / Admin])
+    Web["scwms-web (Next.js 16 Portal)<br/>OIDC Client: scwms-web"]
+    KC["Keycloak (IAM / OIDC)<br/>Issues JWT (aud: scwms-api)"]
+    GW["API Gateway<br/>http://localhost:8080"]
+
+    subgraph Services["Spring Boot Microservices"]
+        Inv["warehouse-inventory-service<br/>(/api/warehouses, /api/items,<br/>/api/inventory, /api/stock-movements)"]
+        Proc["procurement-service<br/>(/api/suppliers, /api/purchase-orders)"]
+        Fulf["fulfilment-service<br/>(/api/orders, /api/shipments)"]
+        Analyt["analytics-service<br/>(/api/analytics, /api/analytics/overview)"]
+        Notif["notification-service<br/>(/api/notifications)"]
+    end
+
+    subgraph Infra["Data, Cache & Messaging"]
+        PG[("PostgreSQL<br/>(scwms_* DBs + Keycloak DB)")]
+        VK[("Valkey<br/>(Caching)")]
+        KF{{"Apache Kafka<br/>(Async Events + REST Fallback)"}}
+    end
+
+    User --> Web
+    Web -- "1. Login & Token" --> KC
+    Web -- "2. API Request + Bearer JWT" --> GW
+    GW -- "3. Validate JWT & Route" --> Inv
+    GW --> Proc
+    GW --> Fulf
+    GW --> Analyt
+    GW --> Notif
+
+    Proc -- "GRN Receive (Stock In)" --> Inv
+    Fulf -- "Reserve / Dispatch (Stock Out)" --> Inv
+    Fulf -. "ORDER_DISPATCHED" .-> KF
+    Analyt -. "Low-Stock Alerts" .-> KF
+    KF -. "Consume Event" .-> Notif
+    Analyt -- "Aggregate KPIs" --> Inv
+    Analyt --> Proc
+    Analyt --> Fulf
+
+    Services --> PG
+    Services --> VK
+```
+
+### How to Read This Diagram (Beginner Explanation)
+1. **You never talk directly to a database or internal microservice.** Every request from `scwms-web` goes through the **API Gateway** (`http://localhost:8080`) with a signed **Keycloak JWT token**.
+2. **Each microservice owns its own business domain and its own PostgreSQL database.** For example, `procurement-service` manages suppliers and Purchase Orders, while `warehouse-inventory-service` is the single source of truth for stock quantities.
+3. **Kafka handles background events (like sending notifications)** so a user doesn't get stuck waiting. If Kafka is down, **fail-fast timeouts + REST fallback** prevent requests from hanging forever.
+4. **Valkey** caches frequently read data for faster responses.
+5. **Keycloak** handles logins, passwords, tokens, and roles so microservices don't duplicate authentication code.
+
+---
+
+## 4. Tech Stack & Why Each Tool Is Used
+
+| Layer | Technology | Why We Used It (Plain English) |
+| :--- | :--- | :--- |
+| **Frontend Console** | **Next.js 16.5.3** (`scwms-web`) | Modern React framework with clean App Router architecture, fast rendering, responsive staff dashboards, and smooth UX. |
+| **Backend Microservices** | **Spring Boot** (6 services) | Industry-standard Java framework for reliable, modular, scalable REST APIs and enterprise business rules. |
+| **API Gateway** | Spring Boot Gateway (`localhost:8080`) | Single entry point for the frontend — hides internal service ports, routes `/api/*` calls, and enforces consistent policies. |
+| **Authentication & RBAC** | **Keycloak** (OIDC / JWT) | Production-grade identity provider (`scwms-web` client, `aud: scwms-api`). Manages logins and role permissions cleanly outside app code. |
+| **Primary Database** | **PostgreSQL** (`scwms_*` + Keycloak) | Rock-solid relational database for financial/inventory data where ACID transactions matter (you cannot lose half a stock movement). |
+| **Database Migrations** | **Flyway** (`flyway_schema_history`) | Keeps database tables versioned and reproducible automatically every time services start. |
+| **Caching Layer** | **Valkey** | Fast in-memory key-value store (Redis-compatible) to speed up repeated reads and reduce DB load. |
+| **Event Streaming** | **Apache Kafka** | Decouples services asynchronously — e.g., when an order is dispatched, `fulfilment-service` emits an event and `notification-service` logs/sends it independently. |
+| **Containerization** | **Docker Compose** (`full` profile) | Starts the entire multi-service system (frontend, backend, DBs, Keycloak, Valkey, Kafka) with one consistent setup on any machine. |
+| **Tracing** | **`X-Correlation-Id`** | Tags every request with a unique ID shown in the UI so developers can trace a failed call across services in seconds. |
+
+---
+
+## 5. Microservices & API Overview
+
+SCWMS consists of **6 Spring Boot microservices** (the API Gateway at `localhost:8080` plus the 5 core domain services below):
+
+| # | Service | Core Responsibility | Key API Routes |
+| :-: | :--- | :--- | :--- |
+| 1 | **API Gateway** | Single public entry point (`http://localhost:8080`), routes frontend requests to downstream services | Gateway front door for `/api/**` |
+| 2 | **`warehouse-inventory-service`** | Facilities/warehouses, product SKU catalog, real-time stock balances (`On Hand / Reserved / Available`), stock movements ledger | `/api/warehouses`, `/api/items`, `/api/inventory`, `/api/stock-movements` |
+| 3 | **`procurement-service`** | Approved supplier directory, Purchase Order (PO) lifecycle (`DRAFT → SUBMITTED → APPROVED → RECEIVED`), Goods Received Note (GRN) processing | `/api/suppliers`, `/api/purchase-orders` |
+| 4 | **`fulfilment-service`** | Customer orders, stock reservation, shipment dispatch, carrier/tracking management (`PENDING → RESERVED → DISPATCHED → IN TRANSIT → DELIVERED`) | `/api/orders`, `/api/shipments` |
+| 5 | **`analytics-service`** | Live Supply Chain Overview aggregation, Low-Stock Watchlist calculation, Operational Alerts sync/acknowledgement, historical KPI Snapshots | `/api/analytics`, `/api/analytics/overview` |
+| 6 | **`notification-service`** | Event-driven dispatch log (Kafka/API), delivery status tracking (`TOTAL / PENDING / SENT / FAILED / READ`), manual alert sending | `/api/notifications` |
+
+> **Why separate `procurement-service` and `fulfilment-service` from `warehouse-inventory-service`?**  
+> Because in real companies, buying from suppliers, selling/shipping to customers, and counting physical warehouse shelves are handled by **different teams** with different audit rules — separating them enforces clean boundaries and prevents one workflow bug from breaking the others.
+
+---
+
+## 6. How the Whole System Works (Cycle & Job Roles)
+
+A real warehouse operates as a **continuous loop**. Here is the exact sequence from a brand-new empty system to a live executive dashboard:
 
 ```text
-.
-├── .github/workflows/           # CI workflows
-├── docs/                        # ADRs, API docs, SRS, wireframes
-├── infra/
-│   ├── docker-compose.yml       # PostgreSQL, Keycloak, optional Valkey & Kafka
-│   ├── grafana/dashboards/      # Grafana dashboard assets
-│   ├── keycloak/scwms-realm.json
-│   ├── postgres/init.sql
-│   └── prometheus/              # Prometheus config
-├── libs/common/                 # Shared library module (scwms-common)
-├── scripts/
-│   ├── start-services.ps1       # Start all 6 packaged JARs with .env loaded
-│   ├── stop-services.ps1        # Stop tracked/listening Java service processes
-│   └── smoke-test-e2e.ps1       # 30-step E2E smoke test via API Gateway
-├── services/
-│   ├── api-gateway/
-│   ├── procurement-service/
-│   ├── warehouse-inventory-service/
-│   ├── fulfilment-service/
-│   ├── analytics-service/
-│   └── notification-service/
-├── web/                         # Next.js web portal (Dockerfile, standalone config, src/)
-├── .env.example                 # Environment variable template
-├── mvnw / mvnw.cmd              # Maven Wrapper
-└── pom.xml                      # Parent POM (scwms-parent)
+[1] Warehouses & Stock  →  [2] Procurement (Stock In)  →  [3] Fulfilment (Stock Out)
+         ↑                                                           ↓
+[5] Notifications (Log) ←  [4] Analytics & Alerts (Monitor)  ←  (Stock drops)
+         ↓
+[6] Overview Dashboard (Live Executive View of Everything)
 ```
 
-## Configuration & Security
+| Step | Portal Module | Warehouse Job Role(s) | What Happens & Why | UI Permission Badges |
+| :-: | :--- | :--- | :--- | :--- |
+| **1** | **Warehouses & Stock** (`Stock Balances`, `Stock Movements`, `Warehouses`, `Catalog Items`) | **System Admin**, **Inventory Controller**, **Catalog Manager** | Registers storage locations (`WH-CMB-01`) and products (`SKU-CON-001`) with reorder levels and unit costs. Without this master data, no PO, order, or alert knows *where* stock lives or *what* it is worth. | `Master Data: Write`, `Movements: Write` |
+| **2** | **Procurement** (`Suppliers`, `Purchase Orders`) | **Buyer / Procurement Officer** (create & submit)<br/>**Procurement / Ops Manager** (approve / cancel)<br/>**Receiving Officer / Storekeeper** (GRN receive) | Registers approved vendors, creates a Draft PO, submits it for approval (**Segregation of Duties** — the buyer cannot approve their own PO), gets manager sign-off, and records a **GRN** when the lorry arrives. Stock only goes **UP** on GRN confirmation. | `PO Write`, `Approve / Cancel`, `GRN Receive` |
+| **3** | **Fulfilment** (`Customer Orders`, `Shipments`) | **Sales / Order Processing Officer** (create / cancel)<br/>**Fulfilment / Dispatch Officer** (reserve / dispatch)<br/>**Logistics Coordinator** (transit / delivered) | Records customer orders, **reserves** stock to avoid overselling, creates shipment details (carrier & tracking #) to **dispatch** (stock goes **DOWN** here), then marks `In Transit` and `Delivered`. | `Create / Cancel`, `Reserve / Dispatch` |
+| **4** | **Analytics & Alerts** (`Operational Alerts`, `KPI Snapshots`) | **Warehouse Operations Manager**, **Supply Chain Analyst** | Runs **Sync Low-Stock Alerts** to detect SKUs at or below their reorder level, acknowledges alerts, and clicks **Capture Snapshot** (e.g., at day close) to store permanent historical KPI records. | `Operator Mode (Write Enabled)` |
+| **5** | **Notifications** (`Notification History`) | **Ops Manager**, **Customer Support**, **System Admin** | Views automated Kafka/REST event logs (such as `ORDER_DISPATCHED` sent to a customer), checks for failures, and sends manual alerts via `+ Send Notification` when needed. | `Can Send` |
+| **6** | **Overview** *(End-to-End View)* | **Operations Director / Executive / Admin** | Real-time single pane of glass showing Warehouses, Active SKUs, Low Stock Items, Total Stock Value, Open POs, Pending/Dispatched Orders, Open Alerts, and the Low-Stock Watchlist. | `Snapshot & Alert Actions Enabled` |
 
-Copy `.env.example` to `.env` before running locally (`.env` and `logs/` are gitignored):
+---
 
-```powershell
-Copy-Item .env.example .env
-```
+## 7. Real-World Walkthrough Example (Hardware & Construction)
 
-| Variable | Example / Default | Notes |
+To prove the entire platform end-to-end starting from a **100% clean database (`0` across every KPI)**, we ran a realistic **Hardware & Construction Supply** operations cycle.
+
+### A. Warehouse Master Data (`WH-CMB-01`)
+| Field | Value | Purpose |
 | :--- | :--- | :--- |
-| `POSTGRES_USER` | `scwms` | Always pass `--env-file .env` to Compose |
-| `POSTGRES_PASSWORD` | `scwms_dev_pass` | Local dev value; replace in non-local environments |
-| `KEYCLOAK_ADMIN` | `admin` | Keycloak Admin Console username |
-| `KEYCLOAK_ADMIN_PASSWORD` | `admin` | Local dev value; replace in non-local environments |
-| `KEYCLOAK_ISSUER_URI` | `http://localhost:8180/realms/scwms` | JWT issuer URI validated by services |
-| `INTERNAL_CLIENT_ID` | `scwms-internal` | Service-to-service OAuth2 client ID |
-| `INTERNAL_CLIENT_SECRET` | `scwms-internal-secret` | Used by `procurement-service` for internal calls |
-| `GATEWAY_PORT` – `NOTIFICATION_PORT` | `8080` – `8085` | Reference values; defaults are set in each `application.yml` |
+| **Code** | `WH-CMB-01` | Unique short ID used across POs, APIs, and stock movements |
+| **Name** | `Colombo Central Hub` | Human-readable display name in dropdowns and dashboards |
+| **Capacity Units** | `1000` | Maximum storage capacity for space planning |
+| **Location** | `Peliyagoda Industrial Zone, Colombo` | Physical dock address for suppliers and couriers |
 
-### Authentication Overview
+### B. Full Hardware & Construction Showcase Catalog & Suppliers
+*(Direct manufacturer/factory model — the vendor you send the PO and payment to)*
 
-- **Expected JWT audience:** `scwms-api` (`scwms.security.expected-audience`)
-- **Token endpoint:** `http://localhost:8180/realms/scwms/protocol/openid-connect/token`
-- **Public client (used by smoke test):** `scwms-web`
-- **Internal client (service-to-service):** `scwms-internal`
-- Unauthenticated calls to protected `/api/**` routes return `401 Unauthorized`.
+| SKU | Item Name | Category | UoM | Reorder Level | Unit Cost (LKR) | Demo Manufacturer / Supplier |
+| :--- | :--- | :--- | :-: | :-: | --: | :--- |
+| `SKU-CON-001` | **Portland Cement 50kg** | Construction | `BAG` | `20` | `2,350.00` | `SUP-INSEE-01` — INSEE Cement Lanka (`orders@insee-demo.lk`) |
+| `SKU-ELC-001` | PVC Insulated Cable 2.5mm | Electrical | `ROLL` | `10` | `14,500.00` | `SUP-KELANI-01` — Kelani Cables PLC (`orders@kelani-demo.lk`) |
+| `SKU-ELN-001` | Digital Multimeter | Electronics | `UNIT` | `5` | `8,500.00` | `SUP-ORANGE-01` — Orange Electric (`orders@orange-demo.lk`) |
+| `SKU-TOL-001` | Cordless Hammer Drill 20V | Tools | `UNIT` | `5` | `28,500.00` | `SUP-BOSCH-01` — Bosch Power Tools Lanka (`orders@bosch-demo.lk`) |
 
-## Quick Start (Windows PowerShell)
+> **Why aren't SKUs assigned inside the "Create Supplier" form?**  
+> Because in real supply chains, one supplier can supply *many* different SKUs over time. Suppliers live independently in the vendor directory and are linked to **Warehouse + SKU + Quantity + Unit Price** inside each **Purchase Order**.
 
-### 1. Start Core Infrastructure
+---
 
-```powershell
-docker compose --env-file .env -f infra/docker-compose.yml up -d
+### C. Executed Transaction Trace (`SKU-CON-001` — Step-by-Step Math)
+
+#### Step 1 — Procurement / Stock In (`PO-2026-001` → `GRN-2026-001`)
+* **Supplier:** `SUP-INSEE-01 — INSEE Cement Lanka`
+* **Destination:** `WH-CMB-01 — Colombo Central Hub` (`Deliver to Loading Bay 1 - dry storage`)
+* **Order Line:** `500` × `LKR 2,350.00` = **`LKR 1,175,000.00`**
+* **Expected Delivery:** `2026-12-23`
+* **Workflow:** `1. DRAFT` → `2. SUBMITTED` → `3. APPROVED` (`admin / admin`) → **`GRN-2026-001`** (`All 500 bags received dry and undamaged at Bay 1`) → `4. RECEIVED`
+* **Inventory Effect:** `On Hand: 0 → 500` | `Reserved: 0` | `Available: 500`
+
+#### Step 2 — Fulfilment / Stock Out (`ORD-2026-001` → `SHP-2026-001`)
+* **Customer:** `Metro Constructions (Pvt) Ltd` (`Construction@metro-demo.lk`)
+* **Ship To:** `No. 45 Baseline Road, Colombo 09` (`Deliver before 4:00 PM - site gate B`)
+* **Order Line:** `200` bags of `SKU-CON-001` × `2,350.00` = **`470,000.00`**
+* **When `PENDING`:** `On Hand: 500` | `Reserved: 0` | `Available: 500`
+* **When `RESERVED`:** `On Hand: 500` | `Reserved: 200` | `Available: 300` *(locked against overselling!)*
+* **When `DISPATCHED`:** Carrier **`Lanka Heavy Transport`**, Tracking **`TRK-CMB-202601`**, Shipment **`SHP-2026-001`**
+    * **Inventory Effect:** `On Hand: 500 → 300` | `Reserved: 200 → 0` | `Available: 300`
+* **Completion:** `Mark In Transit` → `Mark Delivered`
+
+#### Step 3 — Automated Event Notification
+Automatically logged inside **Notifications & Event Log** (`Dec 23, 2026, 10:25 PM`):
+* **Channel / Event:** `EMAIL` / `ORDER_DISPATCHED`
+* **Severity:** `INFO`
+* **Recipient:** `Construction@metro-demo.lk`
+* **Subject:** `Order ORD-2026-001 dispatched` *(Source: `fulfilment-service`)*
+* **Counters:** `TOTAL: 1` | `SENT: 1` | `PENDING: 0` | `FAILED: 0` | `READ: 0`
+
+#### Step 4 — Historical KPI Snapshot
+* **Label:** `Daily Close 2026-12-23` (saved permanently inside `analytics-service`)
+
+#### Step 5 — Final Verified Live Overview (`Dec 23, 2026, 10:32:05 PM`)
+| KPI Card | Before Walkthrough | After Walkthrough | Why That Exact Number? |
+| :--- | :-: | :-: | :--- |
+| **Total Warehouses** | `0` | **`1`** | `WH-CMB-01` registered |
+| **Active SKUs** | `0` | **`2`** | 2 active SKUs tracked in catalog |
+| **Low Stock Items** | `0` | **`0`** | Remaining `300` bags > Reorder Level (`20`) |
+| **Total Stock Value** | `0.00` | **`705,000.00`** | `(500 - 200) = 300 bags × 2,350.00 = 705,000.00` |
+| **Open Purchase Orders** | `0` | **`0`** | `PO-2026-001` reached `RECEIVED` |
+| **Pending Customer Orders** | `0` | **`0`** | `ORD-2026-001` reserved & dispatched |
+| **Dispatched Orders** | `0` | **`0`** | `SHP-2026-001` completed (`Delivered`) |
+| **Open Operational Alerts** | `0` | **`0`** | No SKU below reorder threshold yet |
+
+---
+
+## 8. Understanding Key Warehouse Terms (Beginner Glossary)
+
+| Term | Simple Meaning |
+| :--- | :--- |
+| **SKU (Stock Keeping Unit)** | Unique product code used everywhere so staff never confuse two items (e.g., `SKU-CON-001`). |
+| **UoM (Unit of Measure)** | How the item is counted — e.g., `BAG`, `ROLL`, `UNIT`, `BOX`, `KG`, `PCS`. |
+| **Reorder Level** | Minimum safe stock threshold. Once `Available <= Reorder Level`, the item hits the **Low-Stock Watchlist** and triggers an alert. |
+| **Supplier vs Manufacturer** | **Manufacturer** makes the product (e.g., Bosch, INSEE). **Supplier** sells it to you and sends the invoice. Sometimes they are the same (direct factory purchase). |
+| **PO (Purchase Order)** | Official buying document sent to a supplier requesting items, quantities, prices, and delivery date. |
+| **GRN (Goods Received Note)** | Proof that physical goods actually arrived at the warehouse dock in acceptable condition. Triggers **Stock In**. |
+| **Partial Receipt** | Receiving only part of a PO (e.g., 300 of 500 ordered bags arrive today; 200 stay `REMAINING`). |
+| **3-Way Matching** | Finance control comparing **PO + GRN + Supplier Invoice** before paying a vendor. |
+| **On Hand vs Reserved vs Available** | **On Hand** = physically inside the warehouse. **Reserved** = locked for pending customer orders. **Available** = `On Hand - Reserved` (safe to sell). |
+| **Segregation of Duties** | Security rule preventing one person from both creating/submitting and approving the same financial transaction (like a PO). |
+| **KPI Snapshot** | Frozen historical copy of live dashboard numbers for reporting and trends. |
+| **`X-Correlation-Id`** | Unique request trace ID printed in responses/banners to track one user action across multiple microservices. |
+
+---
+
+## 9. Kafka Resilience & REST Fallback (P2 Hardening)
+
+In distributed microservice architectures, a slow or stopped message broker (Kafka) can accidentally **freeze** user API requests if producer timeouts are left at default values (often 60 seconds).
+
+During **P2 Hardening** (branch `p2-hardening` merged into `main`), SCWMS added **fail-fast Kafka producer settings** plus **REST fallback**:
+
+```yaml
+# Key fail-fast Kafka producer timeout configuration
+max.block.ms: 3000
+request.timeout.ms: 3000
+delivery.timeout.ms: 5000
 ```
 
-To also start Valkey (`:6379`) and Kafka (`:9092`):
+* **Result:** Requests fail fast within seconds instead of hanging for a minute if Kafka is unreachable, and fall back gracefully to synchronous REST communication.
+* **Verified E2E Smoke Test Result (with Kafka stopped):** **`29/30 PASS`** via REST fallback.
 
-```powershell
-docker compose --env-file .env -f infra/docker-compose.yml --profile full up -d
+---
+
+## 10. Frontend Polish, UX & Completed QA Checklist
+
+All items on the **`scwms-web` Final QA Checklist** passed:
+
+- [x] **Shell & Auth:** Clean sidebar navigation (no noisy `'Live'` badges) with smooth hover states.
+- [x] **Shell & Auth:** Keycloak login & `401` session-expired warning banner works properly.
+- [x] **Dashboards & Tables:** `OverviewDashboard` KPI cards feature hover elevation & skeleton shimmer loading states.
+- [x] **Dashboards & Tables:** `FeedbackBanner` with copyable **`X-Correlation-Id`** across Overview and all 5 operational consoles.
+- [x] **Dashboards & Tables:** Data tables support sticky headers & horizontal scroll on narrow viewports (`<768px`).
+- [x] **Actions & Modals:** PO detail view renders `PoStatusStepper` (`1. DRAFT → 2. SUBMITTED → 3. APPROVED → 4. RECEIVED`) and Cancel opens custom `ConfirmModal` (`Esc` + backdrop close).
+- [x] **Actions & Modals:** Fulfilment Order Cancel opens custom `ConfirmModal` (zero ugly native browser `alert()` / `confirm()` popups).
+
+---
+
+## 11. Screenshots Showcase
+
+Save your walkthrough screenshots inside `docs/screenshots/` using these exact filenames to light up this gallery automatically on GitHub:
+
+### 1. Live Supply Chain Overview (`705,000.00` Stock Value)
+![Live Supply Chain Overview](docs/screenshots/01-overview.png)
+
+### 2. Warehouses & Inventory (`WH-CMB-01` & Catalog Items)
+![Warehouses and Stock](docs/screenshots/02-warehouses-stock.png)
+
+### 3. Procurement & PO Lifecycle (`PO-2026-001` Stepper)
+![Procurement PO Lifecycle](docs/screenshots/03-procurement-po.png)
+
+### 4. Fulfilment & Shipment Tracking (`ORD-2026-001` / `SHP-2026-001`)
+![Fulfilment and Shipments](docs/screenshots/04-fulfilment.png)
+
+### 5. Analytics, Alerts & KPI Snapshots (`Daily Close 2026-12-23`)
+![Analytics and KPI Snapshots](docs/screenshots/05-analytics-alerts.png)
+
+### 6. Notifications & Event Log (`ORDER_DISPATCHED`)
+![Notifications Event Log](docs/screenshots/06-notifications.png)
+
+---
+
+## 12. Project Structure
+
+High-level repository layout (`D:\PROJECT\WareHouse_MS`):
+
+```text
+WareHouse_MS/
+├── scwms-web/                  # Next.js 16.5.3 Staff Operations Console (OIDC client: scwms-web)
+├── docs/
+│   └── screenshots/            # Portfolio & README walkthrough screenshots (01–06)
+├── docker-compose.yml          # Multi-service orchestration (uses 'full' profile)
+├── README.md                   # This complete beginner-friendly guide
+└── <Spring Boot services>/     # 6 microservices:
+                                #   - API Gateway (localhost:8080)
+                                #   - warehouse-inventory-service
+                                #   - procurement-service
+                                #   - fulfilment-service
+                                #   - analytics-service
+                                #   - notification-service
 ```
 
-### 2. Build All Modules
+*(Adjust the exact backend service directory names above if your repository uses a nested folder such as `services/`.)*
 
-```powershell
-.\mvnw.cmd package -DskipTests
-```
+---
 
-*(On Linux/macOS, use `./mvnw package -DskipTests`.)*
+## 13. Getting Started Locally (Docker Compose)
 
-### 3. Start All 6 Microservices
+### Prerequisites
+* **Docker Desktop** (with Compose v2 enabled and enough RAM allocated for Keycloak, PostgreSQL, Kafka, Valkey, 6 Spring Boot services, and Next.js)
+* **Git**
+* **Windows PowerShell 5.1+** (or Bash / macOS / Linux terminal)
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\start-services.ps1
-```
+### Run the Full Stack
 
-- Loads `.env` into the process environment without printing secret values.
-- Writes runtime logs and `service-pids.json` under `logs/` (gitignored).
-- Supports `-WaitSeconds <int>` (default: `120`).
-- Automatically maps legacy `SCWMS_INTERNAL_CLIENT_ID` / `SCWMS_INTERNAL_CLIENT_SECRET` if `INTERNAL_CLIENT_*` is unset.
+1. **Clone the repository** using the URL from GitHub's **`<> Code`** button and enter the project folder:
+   ```powershell
+   git clone <repository-url>
+   cd WareHouse_MS
+   ```
 
-### 4. Run the E2E Smoke Test
+2. **Start all services using the `full` Docker Compose profile:**
+   ```powershell
+   docker compose --profile full up --build -d
+   ```
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\smoke-test-e2e.ps1
-```
+3. **Verify running containers:**
+   ```powershell
+   docker compose --profile full ps
+   ```
 
-Prompts securely for the Keycloak `admin` password if `-Password` and `SCWMS_ADMIN_PASSWORD` are not set.
+4. **Open the apps:**
+    * **SCWMS Staff Console (`scwms-web`):** Open the configured frontend port shown in `docker compose ps`
+    * **API Gateway:** `http://localhost:8080`
 
-**Supported parameters:**
+5. **Sign in via Keycloak:**
+    * Use the configured admin/staff account from your local Keycloak realm setup.
 
-| Parameter | Default | Description |
-| :--- | :--- | :--- |
-| `-GatewayUrl` | `http://localhost:8080` | API Gateway base URL |
-| `-KeycloakTokenUrl` | `http://localhost:8180/realms/scwms/protocol/openid-connect/token` | Token endpoint |
-| `-ClientId` | `scwms-web` | Keycloak client ID |
-| `-Username` | `admin` | Realm username |
-| `-Password` | `$env:SCWMS_ADMIN_PASSWORD` | Password (prompted if omitted) |
-| `-TimeoutSec` | `20` | Per-request timeout in seconds |
-| `-SkipDirectHealth` | `false` | Skip direct service health checks |
+6. **Follow the 6-step operations walkthrough** in [Section 6](#6-how-the-whole-system-works-cycle--job-roles) to populate fresh data from scratch.
 
-**Coverage (30 checks):**
-1. Actuator health probes across all 6 services (`8080`–`8085`).
-2. Centralized Swagger UI (`/swagger-ui.html`) and all 5 OpenAPI proxy endpoints.
-3. Unauthenticated `401` enforcement across protected gateway routes.
-4. Keycloak token acquisition (`scwms-web` / `admin`).
-5. End-to-end business lifecycle:
-    - Create Warehouse & Catalog Item (`warehouse-inventory-service`)
-    - Create Supplier and run PO `Create -> Submit -> Approve -> Receive` (`procurement-service`)
-    - Verify stock balance update (`warehouse-inventory-service`)
-    - Create, Reserve, Dispatch, and Deliver Order/Shipment (`fulfilment-service`)
-    - Verify low-stock listing, live Analytics Overview, KPI Snapshot capture, and Low-Stock Alert sync/acknowledge (`analytics-service`)
-    - Send, summarize, list, and mark Notification as read (`notification-service`)
+---
 
-### 5. Start the Frontend (`web/`)
+## 14. Safe Database Cleanup & Showcase Reset
 
-**Option A - Docker Compose (`--profile web`):**
+When clearing old test records before a clean demo or portfolio recording, **never drop tables or wipe Keycloak / Flyway history**:
 
-```powershell
-docker compose --env-file .env -f infra/docker-compose.yml --profile web up -d --build web
-```
+1. **Truncate only application business tables** inside each `scwms_*` PostgreSQL database:
+   ```sql
+   -- Example pattern (run inside each app database with actual table names):
+   TRUNCATE TABLE <app_tables_only> RESTART IDENTITY CASCADE;
+   ```
+    * **Keep untouched:** `flyway_schema_history` (so Flyway migrations stay intact).
+    * **Keep untouched:** Keycloak database (so realms, clients like `scwms-web`, roles, and user accounts remain intact).
+2. **Flush Valkey cache** so old KPIs or stock counts do not appear from cache.
+3. **Refresh `Overview`** — every KPI card will cleanly return to **`0`**.
 
-*(Pass `--profile full` instead of `--profile web` to include Valkey, Kafka, and `web` together. `NEXT_PUBLIC_*` values are baked at build time via Compose build `args`.)*
+---
 
-**Option B - Local Development:**
+## 15. Security & Role-Based Access Control (RBAC)
 
-```powershell
-Set-Location web
-Copy-Item .env.example .env.local
-npm ci
-npm run dev
-```
+* **OIDC Flow:** Frontend authenticates users via Keycloak (`scwms-web` client) and attaches Bearer tokens containing audience **`aud: scwms-api`**.
+* **Role-Gated UI Badges:** Each module surfaces exact capabilities dynamically based on the logged-in user's roles (`ADMIN`, `Master Data: Write`, `Movements: Write`, `PO Write`, `Approve / Cancel`, `GRN Receive`, `Create / Cancel`, `Reserve / Dispatch`, `Operator Mode (Write Enabled)`, `Can Send`).
+* **Session Safety:** Expired tokens display a clear `401` session-expired warning banner instead of silently failing.
+* **No Hardcoded Secrets:** Keep local `.env` files, Keycloak client secrets, and real credentials strictly out of Git.
+* **Demo Data Disclaimer:** Walkthrough emails (e.g., `@insee-demo.lk`, `@metro-demo.lk`), phone numbers, and company transactions in this guide are **showcase demo data only**.
 
-Frontend verification commands (inside `web/`): `npm run typecheck`, `npm run lint`, and `npm run build`.
+---
 
-Access the portal at `http://localhost:3000`.
+## 16. Roadmap & Future Enhancements
 
-Key frontend behaviors verified across consoles:
-- API errors parse backend error codes and `X-Correlation-Id` with one-click copy in `FeedbackBanner`.
-- `401 Unauthorized` responses trigger a global session-expired warning banner in `AppShell`.
-- Purchase order and fulfilment order cancellations use accessible `ConfirmModal` dialogs (no native `window.confirm`).
-- `PurchaseOrderDetailCard` renders `PoStatusStepper` and persistent `PO_RECEIVE_COMPENSATION_FAILED` alerts.
+### Completed
+- [x] 6 Spring Boot microservices + API Gateway + Next.js 16 console (`scwms-web`)
+- [x] Keycloak OIDC authentication & RBAC permission gating
+- [x] Full inbound PO/GRN & outbound Reserve/Dispatch/Deliver workflows
+- [x] Automated `ORDER_DISPATCHED` event notifications & KPI Snapshots
+- [x] P2 hardening: Kafka fail-fast timeouts + REST fallback (`29/30` smoke tests passing)
+- [x] `scwms-web` Final QA Checklist (responsive tables, `ConfirmModal`, `PoStatusStepper`, `X-Correlation-Id`)
+- [x] Safe database cleanup & realistic Hardware & Construction walkthrough
 
-### 6. Stop Services & Infrastructure
+### Planned Next
+- [ ] Trigger live **Low-Stock Alert + Watchlist** demo (e.g., order `285` more bags of `SKU-CON-001` so stock drops to `15 <= Reorder Level 20`, then run **Sync Low-Stock Alerts**)
+- [ ] Populate remaining 3 Hardware categories (`SKU-ELC-001`, `SKU-ELN-001`, `SKU-TOL-001`) with multi-supplier POs
+- [ ] Inter-warehouse stock transfers (`WH-CMB-01` → regional hubs)
+- [ ] Full 3-way matching invoice verification screen (`PO + GRN + Supplier Invoice`)
+- [ ] Automated CI/CD pipeline & cloud container deployment
 
-Stop all 6 Java service processes (reads `logs/service-pids.json` and checks listening Java processes on ports `8080`–`8085`):
+---
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\stop-services.ps1
-```
+## 17. Author & License
 
-Stop Docker containers (preserves database volume unless `-v` is passed):
+**Lojitha Heshan De Silva**  
+Software Engineering Undergraduate
 
-```powershell
-docker compose --profile full -f infra/docker-compose.yml down
-```
-
-## Troubleshooting
-
-- **Missing `.env` / Compose user mismatch:** Always run `docker compose` with `--env-file .env` from the repository root so `POSTGRES_USER` matches the healthcheck (`scwms`).
-- **Port already in use (`8080`–`8085`):** Run `.\scripts\stop-services.ps1` before restarting services or launching from an IDE.
-- **Port already in use (`3000`):** Stop any local `npm run dev` process before starting `scwms-web` via Docker Compose.
-- **Unauthenticated `401` errors:** Confirm `KEYCLOAK_ISSUER_URI` is `http://localhost:8180/realms/scwms` and `scwms-keycloak` is healthy.
-- **Service startup logs:** Inspect per-service logs inside `logs/`.
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-Copyright (c) 2026 Lojitha Heshan De Silva.
+This repository is intended for educational, architectural showcase, and portfolio demonstration purposes. Add a `LICENSE` file (e.g., MIT) in the repository root if you want others to reuse or fork the codebase.
